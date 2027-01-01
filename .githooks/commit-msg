@@ -1,5 +1,5 @@
 #!/bin/sh
-# 仓库自带提交信息钩子，标题禁止中文冒号与英文冒号，整条信息禁止直角引号。
+# 仓库自带提交信息钩子，标题禁止中文冒号与英文冒号，整条信息禁止直角引号与 @ 符号。
 # 启用方式：在仓库根执行一次 git config core.hooksPath .githooks
 # 与 tools/ci_gate.py 的提交信息规范口径一致，本地先拦，CI 再兜底。
 
@@ -33,6 +33,15 @@ case "$body" in
 *"$open_single"* | *"$close_single"* | *"$open_double"* | *"$close_double"*)
     printf '%s\n' "提交被拒绝，提交信息里不能出现直角引号" >&2
     printf '%s\n' "请把直角引号换成普通中文标点或直接去掉" >&2
+    exit 1
+    ;;
+esac
+
+# @ 符号一律不允许出现，避免混进邮箱地址、署名或自动生成的共同作者标记。
+case "$body" in
+*@*)
+    printf '%s\n' "提交被拒绝，提交信息里不能出现 @ 符号" >&2
+    printf '%s\n' "请去掉邮箱地址或共同作者标记，只留改动说明" >&2
     exit 1
     ;;
 esac
