@@ -49,6 +49,17 @@ class ProviderCapabilityBridgeAsrTest {
     }
 
     @Test
+    fun `resolve asr supports trusted lan relay only`() {
+        val relay = ProviderCapabilityBridge.resolveAsr(endpoint("http://192.168.1.5:8895/v1"))
+        assertEquals(AsrProtocol.OPENAI_TRANSCRIPTIONS, relay?.protocol)
+        assertEquals("http://192.168.1.5:8895/v1/audio/transcriptions", relay?.url)
+        assertNull(ProviderCapabilityBridge.resolveAsr(endpoint("http://192.168.1.5:8895/v1", false)))
+        // 公网 http 与带凭证地址仍 fail-closed
+        assertNull(ProviderCapabilityBridge.resolveAsr(endpoint("http://8.8.8.8:8895/v1")))
+        assertNull(ProviderCapabilityBridge.resolveAsr(endpoint("http://user:pwd@192.168.1.5:8895/v1")))
+    }
+
+    @Test
     fun `resolve asr is fail closed for disabled insecure credentialed or unknown endpoints`() {
         assertNull(ProviderCapabilityBridge.resolveAsr(endpoint("https://api.deepseek.com/v1", false)))
         assertNull(ProviderCapabilityBridge.resolveAsr(endpoint("http://api.deepseek.com/v1")))

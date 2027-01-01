@@ -91,7 +91,7 @@ object ProviderCapabilityBridge {
             vision = endpoint.supportsVision,
             webSearch = endpoint.supportsWebSearch,
             fileParsing = endpoint.supportsFileParsing && filesApi.isNotBlank(),
-            balanceApi = catalog?.balanceUrl != null,
+            balanceApi = catalog?.balanceUrl != null || isTrustedRelay(endpoint.baseUrl),
             speechRecognition = resolveAsr(endpoint) != null,
             speechSynthesis = resolveTts(endpoint) != null,
             filesApiUrl = filesApi,
@@ -200,9 +200,19 @@ object ProviderCapabilityBridge {
     fun resolveAsr(endpoint: AiEndpointConfig): AsrEndpoint? {
         if (!endpoint.supportsSpeechRecognition) return null
         val base = endpoint.baseUrl.trim().trimEnd('/')
-        if (!base.startsWith("https://") || '@' in base.substringAfter("://").substringBefore('/')) {
-            return null
+        if ('@' in base.substringAfter("://").substringBefore('/')) return null
+        // 可信局域网中转站：ASR 走 OpenAI 兼容 multipart，由 CLI 按上游协议转发；
+        // 仍需在 AI 服务页明确打开语音识别开关且持有 Bearer token，不猜公网未知中转。
+        trustedRelayRoot(base)?.let { root ->
+            return AsrEndpoint(
+                protocol = AsrProtocol.OPENAI_TRANSCRIPTIONS,
+                url = "$root/v1/audio/transcriptions",
+                model = "",
+                maxBytes = 25L * 1024 * 1024,
+                maxDurationMs = 300_000L,
+            )
         }
+        if (!base.startsWith("https://")) return null
         val catalog = ProviderCatalog.find("", base) ?: return null
         val protocol = catalog.asrProtocol ?: return null
         val url = when (protocol) {
@@ -255,11 +265,22 @@ object ProviderCapabilityBridge {
     fun resolveTts(endpoint: AiEndpointConfig): TtsEndpoint? {
         if (!endpoint.supportsSpeechSynthesis) return null
         val base = endpoint.baseUrl.trim().trimEnd('/')
-        if (!base.startsWith("https://") || '@' in base.substringAfter("://").substringBefore('/')) {
-            return null
-        }
+        if ('@' in base.substringAfter("://").substringBefore('/')) return null
         // 带 {WorkspaceId} 这类占位符的地址不是可用端点，绝不拿去发请求
         if ('{' in base || '}' in base) return null
+        // 可信局域网中转站：固定 OpenAI 兼容 WAV 合成接口，音色与上游模型由 CLI 配置决定。
+        trustedRelayRoot(base)?.let { root ->
+            val voice = endpoint.ttsVoice.trim().takeIf { isValidTtsVoice(it) }.orEmpty()
+            return TtsEndpoint(
+                protocol = TtsProtocol.OPENAI_SPEECH,
+                url = "$root/v1/audio/speech",
+                model = "",
+                voices = emptyList(),
+                defaultVoice = voice,
+                maxChars = 4_096,
+            )
+        }
+        if (!base.startsWith("https://")) return null
         val catalog = ProviderCatalog.find("", base) ?: return null
         val protocol = catalog.ttsProtocol ?: return null
         val uri = runCatching { java.net.URI(base) }.getOrNull() ?: return null
@@ -300,4 +321,40 @@ object ProviderCapabilityBridge {
     /** 音色标识是否可用于请求；空串表示跟随服务商默认。 */
     fun isValidTtsVoice(value: String): Boolean =
         value.isEmpty() || TTS_VOICE_RE.matches(value)
+
+    // ---- 局域网中转站 ----
+    /** 是否为本机 / 可信局域网的 HTTP 中转站地址；仅放行私有 IPv4 与 localhost。 */
+    fun isTrustedRelay(baseUrl: String): Boolean = trustedRelayRoot(baseUrl) != null
+
+    /**
+     * 归一化可信中转站根地址（只保留 scheme、host 与端口）。
+     *
+     * 为什么单独开口子：用户在自己电脑上运行 hanbao-cli --serve 时，手机通过局域网 HTTP 直连，
+     * 没有公网 https 证书；这里只放行私有网段的 HTTP 语音与余额接口，文件识别仍要求 https + fail-closed。
+     * 返回 null 表示不是可信中转站，继续走原有服务商目录口径。
+     */
+    fun trustedRelayRoot(baseUrl: String): String? {
+        val base = baseUrl.trim().trimEnd('/')
+        if (!base.startsWith("http://") || '@' in base.substringAfter("://").substringBefore('/')) {
+            return null
+        }
+        if ('{' in base || '}' in base) return null
+        val uri = runCatching { java.net.URI(base) }.getOrNull() ?: return null
+        val host = uri.host.orEmpty()
+        if (!isPrivateOrLoopbackHost(host)) return null
+        val portPart = uri.port.let { if (it > 0) ":$it" else "" }
+        return "http://$host$portPart"
+    }
+
+    /** 私有 IPv4 与回环主机判定；公网、IPv6 或未识别主机一律拒绝。 */
+    private fun isPrivateOrLoopbackHost(host: String): Boolean {
+        if (host.equals("localhost", ignoreCase = true) || host == "127.0.0.1") return true
+        val parts = host.split('.')
+        if (parts.size != 4) return false
+        val nums = parts.map { it.toIntOrNull() ?: return false }
+        if (nums.any { it !in 0..255 }) return false
+        return nums[0] == 10
+            || (nums[0] == 172 && nums[1] in 16..31)
+            || (nums[0] == 192 && nums[1] == 168)
+    }
 }

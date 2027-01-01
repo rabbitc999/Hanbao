@@ -80,6 +80,19 @@ class ProviderCapabilityBridgeTtsTest {
     }
 
     @Test
+    fun `resolve tts supports trusted lan relay only`() {
+        val relay = ProviderCapabilityBridge.resolveTts(
+            endpoint("http://192.168.1.5:8895", ttsVoice = "alloy"),
+        )
+        assertEquals(TtsProtocol.OPENAI_SPEECH, relay?.protocol)
+        assertEquals("http://192.168.1.5:8895/v1/audio/speech", relay?.url)
+        assertEquals("alloy", relay?.defaultVoice)
+        assertNull(ProviderCapabilityBridge.resolveTts(endpoint("http://192.168.1.5:8895", false)))
+        assertNull(ProviderCapabilityBridge.resolveTts(endpoint("http://8.8.8.8:8895")))
+        assertNull(ProviderCapabilityBridge.resolveTts(endpoint("http://user:pwd@192.168.1.5:8895")))
+    }
+
+    @Test
     fun `resolve tts is fail closed for disabled insecure placeholder or unconfigured endpoints`() {
         assertNull(ProviderCapabilityBridge.resolveTts(endpoint("https://api.deepseek.com/v1", false)))
         assertNull(ProviderCapabilityBridge.resolveTts(endpoint("http://api.deepseek.com/v1")))

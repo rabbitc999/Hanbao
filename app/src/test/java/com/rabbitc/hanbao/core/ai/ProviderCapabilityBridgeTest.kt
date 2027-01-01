@@ -131,4 +131,20 @@ class ProviderCapabilityBridgeTest {
             ProviderCapabilityBridge.assertFileParsing(endpoint(fileParsing = true), "报告.pdf"),
         )
     }
+
+    @Test
+    fun `snapshot marks trusted lan relay as balance capable but keeps file parsing fail closed`() {
+        val relay = AiEndpointConfig(
+            baseUrl = "http://192.168.1.5:8895",
+            model = "local",
+            temperature = 0.7,
+            maxOutputTokens = 0,
+            apiKey = "relay-token",
+            supportsFileParsing = true,
+        )
+        val snap = ProviderCapabilityBridge.snapshot(relay)
+        assertTrue(snap.balanceApi)
+        assertFalse(snap.fileParsing)
+        assertFalse(ProviderCapabilityBridge.isTrustedRelay("http://8.8.8.8:8895"))
+    }
 }

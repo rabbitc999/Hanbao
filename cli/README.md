@@ -481,6 +481,19 @@ OpenAI 兼容端点使用**独立端口**，默认 `http://<PC-IP>:8894`（`[ope
 - `stream = false` 返回标准 `chat.completion`；`stream = true` 返回 SSE `chat.completion.chunk` 增量与 `[DONE]`；思维链放在 `choices[0].message.reasoning_content`，`content` 只保留干净正文。
 - 错误文本会过滤密钥，不回显上游 API Key；调用方仍需 `Authorization: Bearer <token>`。
 
+### 手机局域网中转站（透明转发）
+
+`[relay]` 用第三个独立端口（默认 `0.0.0.0:8895`，与 `[server]`、`[openai]`、`[local]` 互斥）把在线大模型、ASR、TTS、余额与本机离线模型收拢到同一个局域网入口。手机端 AI 服务 Base URL 填 `http://<PC-IP>:8895`，Bearer token 填 `<data_dir>/server_token`；上游服务商 Key 只留在电脑的 `config.toml` 或环境变量里。与 `8894` 的 PC 端人格引擎不同，中转站对 `/chat/completions` 与 `/v1/chat/completions` 做**透明转发**：手机端继续组装 DSH 上下文、人格、插件与记忆，PC 端只转发 `messages` / `tools` / `stream`。
+
+- `[relay.llm].mode = "online"` 走在线 OpenAI 兼容上游；`"local"` 指向 `[local].port` 的 llama-server，完全离线可用；`"off"` 关闭。
+- 余额 `GET /user/balance` 与 `/v1/user/balance`：在线模式按域名推导或 `[relay.balance].path` 转发上游余额；本机模型模式固定返回 `total_balance = "本机模型"`、`currency = ""`，手机端不会触发低余额提醒。
+- ASR `/v1/audio/transcriptions`、`/v1/tools/asr` 与 TTS `/v1/audio/speech`、`/v1/tools/tts` 按 `[relay.asr].protocol` / `[relay.tts].protocol` 映射到对应上游，手机端始终按 OpenAI 兼容格式请求，未开启的能力返回 `503`，不猜测上游路径：
+  - ASR 支持 `openai_transcriptions`（OpenAI / 智谱 GLM / MiniMax / 硅基流动）、`deepseek_tools`（只上传 `file`）、`dashscope_audio`（JSON + Base64 Data URI，响应 `output.text` 归一），统一返回 `{"text": "..."}`。
+  - TTS 支持 `openai_speech`（OpenAI / 智谱 GLM / 硅基流动）、`deepseek_tools`（`text` / `voice_id` / `format = wav`）、`dashscope_tts`（安全下载临时音频链接）、`minimax_t2a`（解析 `data.audio` hex MP3）、`elevenlabs_tts`（`xi-api-key` 鉴权与路径音色）；上游音色以 `[relay.tts].voice` 为准，响应按实际格式返回 WAV 或 MP3 并由 `Content-Type` 告知手机端。
+- `[relay.local_asr]` / `[relay.local_tts]` 启用本机离线语音：SenseVoice int8 与 Kokoro / VITS 通过 `sherpa-onnx` C API 在进程内加载 ONNX Runtime，模型常驻复用，不启动 Python 解释器、不联网。模型与词表路径支持绝对路径，也可相对工作目录填写以让部署目录自包含；`[relay].sherpa_lib_dir` 可显式指定 `sherpa-onnx-c-api.dll` 与 `onnxruntime.dll` 所在目录，留空时依次探测环境变量 `SHERPA_ONNX_LIB_DIR`、本机 Python 包中的 `lib` 目录、可执行文件所在目录与当前目录。
+- 语音音色清单 `GET /relay/audio/models`：只回脱敏后的模型名、音频格式与可选音色（本机 Kokoro 中文音色带 sid，在线模式按上游协议公开音色表或 `[relay.tts].voices` 白名单）；手机端角色 AI 设置页据此自动铺音色芯片。手机端音色有误时在发请求前回退 `[relay.tts].voice` 或本机默认音色；上游一旦报错，按原状态码与脱敏错误体直接转回手机，不做重试掩盖。
+- 安全边界：上游地址只允许 https 或本机回环 http，拒绝带凭证、占位符与局域网明文字段；手机端只放行可信局域网 http 中转，文件识别仍保持 fail-closed；上游错误按原状态码透传且错误体脱敏，响应头不回显。
+
 ### Linux 常驻（systemd）
 
 ```ini

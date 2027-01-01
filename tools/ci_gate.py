@@ -9,12 +9,12 @@
 2. 版本与文档一致：`versionName` 与 README / AGENTS / 开发指南一致，单测项数与旧仓库链接一致。
 3. 文案口径：注释与展示文案禁方括号引号、禁上游提交号、插件文档禁算法名。
 4. 提交信息规范：提交标题禁止中文冒号与英文冒号，提交信息禁止直角引号。
-5. CLI 单测：`cargo test`（275 项）。
+5. CLI 单测：`cargo test`（298 项）。
 6. Lua 引擎 JNI 冒烟：Windows 上编 host 库并跑 `android-lua/host-test/run.sh`（61 项）。
 7. 插件测试：公共工具库单测 + 9 个内置插件冒烟 + 棋类/RPS/地铁/位置天气。
 8. 插件 release 编译：用 `luac54` 按全插件（--all-plugin）与默认插件两种口径各编译一次，
    校验 0x54 版本字节。
-9. App 单测与 ABI 校验：`./gradlew :app:testDebugUnitTest`（860 项，与 JUnit XML 实际条数核对），
+9. App 单测与 ABI 校验：`./gradlew :app:testDebugUnitTest`（866 项，与 JUnit XML 实际条数核对），
    再验证默认 APK 只含 arm64-v8a，并用 `-PincludeX86=true` 验证 x86_64 仍能打包。
 
 用法：
@@ -48,7 +48,7 @@ JAVA_EXE = "java.exe" if IS_WIN else "java"
 GRADLE = ROOT / ("gradlew.bat" if IS_WIN else "gradlew")
 
 # 文档与门禁共用的 App 单测项数；跑完单测后还会与 JUnit XML 实际条数核对。
-APP_TEST_COUNT = 860
+APP_TEST_COUNT = 866
 
 # 真实密钥最小长度门槛：占位符（sk-test / sk-mock / sk-xxx 等）远短于它。
 KEY_RE = re.compile(r"sk-[A-Za-z0-9_-]{20,}")

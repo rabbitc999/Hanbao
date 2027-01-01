@@ -53,6 +53,8 @@ qrcode = { version = "0.14", default-features = false }
 aes = "0.8"
 # 入站附件下载（URL 校验 / 媒体类型）。
 url = "2"
+# 本机离线语音：运行时加载 sherpa-onnx C API 与 ONNX Runtime，无需常驻 Python 进程。
+libloading = "0.8"
 # Windows 后台服务的系统托盘图标：点击直达浏览器管理台，菜单可退出服务。
 # 仅 Windows 编译，Linux/macOS 的托盘无 GUI 依赖负担；tray-icon 自带消息线程，不需要 tao 事件循环。
 [target.'cfg(target_os = "windows")'.dependencies]

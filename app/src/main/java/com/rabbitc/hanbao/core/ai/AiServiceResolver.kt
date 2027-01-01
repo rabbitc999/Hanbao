@@ -75,6 +75,15 @@ class AiServiceResolver(private val db: AppDatabase) {
         return if (voice.isNotEmpty()) endpoint.copy(ttsVoice = voice) else endpoint
     }
 
+    /**
+     * 按服务 id 直接解析端点（含解密后的 Key），供角色编辑页拉取中转站语音清单使用。
+     * 不依赖角色实体，避免新建角色时还没有数据库记录。
+     */
+    suspend fun resolveByProviderId(providerId: Long): AiEndpointConfig? {
+        val provider = db.aiProviderDao().getById(providerId) ?: return null
+        return runCatching { resolveProvider(provider, null) }.getOrNull()
+    }
+
     // ---- 大脑端点解析 ----
     /**
      * 解析配置。

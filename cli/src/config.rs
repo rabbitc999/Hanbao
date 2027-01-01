@@ -41,6 +41,9 @@ pub struct Config {
     /// 本机模型部署（llama.cpp / llama-server）：运行时探测、权重路径与进程托管。
     #[serde(default)]
     pub local: LocalConfig,
+    /// 手机端中转站（--serve 下按需启用，独立端口转发大模型 / ASR / TTS）。
+    #[serde(default)]
+    pub relay: RelayConfig,
     /// plugin id → 插件配置（enabled + 自定义 settings）。
     #[serde(default)]
     pub plugins: HashMap<String, PluginConfig>,
@@ -523,6 +526,287 @@ impl Default for LocalConfig {
     }
 }
 
+// ---- 手机端中转站 ----
+
+/// 手机端中转站配置：把在线大模型 / ASR / TTS 与本机离线模型收拢到同一个局域网入口。
+///
+/// 密钥只放本机 config.toml（不进仓库）或环境变量；手机端只需持有中转站的 Bearer token，
+/// 不直接接触上游服务商 Key。每个能力可独立开关，未声明的能力返回 503，不猜测上游路径。
+#[derive(Debug, Clone, Deserialize)]
+pub struct RelayConfig {
+    /// 是否启用中转站（--serve 下生效）。
+    #[serde(default)]
+    pub enabled: bool,
+    /// 监听地址；默认 0.0.0.0 供手机局域网访问（仍受 Bearer token 保护）。
+    #[serde(default = "default_relay_bind")]
+    pub bind: String,
+    /// 独立端口；必须与管理 API / OpenAI 端点互斥。
+    #[serde(default = "default_relay_port")]
+    pub port: u16,
+    /// 单次请求体上限（字节），默认 32 MiB，主要约束 ASR 音频上传。
+    #[serde(default = "default_relay_max_body")]
+    pub max_body_bytes: usize,
+    /// 大模型转发配置（在线服务或本机 llama-server）。
+    #[serde(default)]
+    pub llm: RelayLlmConfig,
+    /// 语音识别转发配置。
+    #[serde(default)]
+    pub asr: RelayAsrConfig,
+    /// 语音合成转发配置。
+    #[serde(default)]
+    pub tts: RelayTtsConfig,
+    /// 余额查询转发配置；本机模型模式下固定返回本机模型标识。
+    #[serde(default)]
+    pub balance: RelayBalanceConfig,
+    /// sherpa-onnx 原生动态库目录；留空时自动探测本机 Python 包中的 lib 目录。
+    #[serde(default)]
+    pub sherpa_lib_dir: String,
+    /// 本机离线语音推理超时（秒），首次加载模型可能较慢。
+    #[serde(default = "default_relay_local_speech_timeout")]
+    pub local_speech_timeout_secs: u64,
+    /// 本机离线 ASR（SenseVoice / sherpa-onnx）。
+    #[serde(default)]
+    pub local_asr: RelayLocalAsrConfig,
+    /// 本机离线 TTS（Kokoro / VITS / sherpa-onnx）。
+    #[serde(default)]
+    pub local_tts: RelayLocalTtsConfig,
+}
+
+impl Default for RelayConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            bind: default_relay_bind(),
+            port: default_relay_port(),
+            max_body_bytes: default_relay_max_body(),
+            llm: RelayLlmConfig::default(),
+            asr: RelayAsrConfig::default(),
+            tts: RelayTtsConfig::default(),
+            balance: RelayBalanceConfig::default(),
+            sherpa_lib_dir: String::new(),
+            local_speech_timeout_secs: default_relay_local_speech_timeout(),
+            local_asr: RelayLocalAsrConfig::default(),
+            local_tts: RelayLocalTtsConfig::default(),
+        }
+    }
+}
+
+/// 中转站大模型上游：`online` 走在线 OpenAI 兼容服务，`local` 走本机 llama-server，`off` 关闭。
+#[derive(Debug, Clone, Deserialize)]
+pub struct RelayLlmConfig {
+    /// 运行模式：online / local / off。
+    #[serde(default = "default_relay_llm_mode")]
+    pub mode: String,
+    /// 可选：覆盖 [api].base_url；留空跟随 [api]。
+    #[serde(default)]
+    pub base_url: String,
+    /// 可选：上游 API Key；留空跟随 [api].api_key。
+    #[serde(default)]
+    pub api_key: String,
+    /// 可选：固定对外 / 向上游使用的模型名；留空透传调用方 model 或跟随 [api].model。
+    #[serde(default)]
+    pub model: String,
+    /// 单次请求超时（秒）。
+    #[serde(default = "default_relay_timeout")]
+    pub timeout_secs: u64,
+}
+
+impl Default for RelayLlmConfig {
+    fn default() -> Self {
+        Self {
+            mode: default_relay_llm_mode(),
+            base_url: String::new(),
+            api_key: String::new(),
+            model: String::new(),
+            timeout_secs: default_relay_timeout(),
+        }
+    }
+}
+
+/// 中转站 ASR 上游：按 Android 已有协议族转发，路径由 [relay.asr].protocol 决定。
+#[derive(Debug, Clone, Deserialize)]
+pub struct RelayAsrConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// 上游协议：openai_transcriptions / deepseek_tools / dashscope_audio。
+    #[serde(default = "default_relay_asr_protocol")]
+    pub protocol: String,
+    /// 上游 Base URL（填到 /v1 为止，或百炼的兼容根地址）。
+    #[serde(default)]
+    pub base_url: String,
+    #[serde(default)]
+    pub api_key: String,
+    /// 可选：上游识别模型名；留空透传调用方字段。
+    #[serde(default)]
+    pub model: String,
+    #[serde(default = "default_relay_timeout")]
+    pub timeout_secs: u64,
+}
+
+impl Default for RelayAsrConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            protocol: default_relay_asr_protocol(),
+            base_url: String::new(),
+            api_key: String::new(),
+            model: String::new(),
+            timeout_secs: default_relay_timeout(),
+        }
+    }
+}
+
+/// 中转站 TTS 上游：按 Android 已有协议族转发，按上游实际格式返回 WAV 或 MP3。
+#[derive(Debug, Clone, Deserialize)]
+pub struct RelayTtsConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// 上游协议：openai_speech / deepseek_tools / dashscope_tts / minimax_t2a / elevenlabs_tts。
+    #[serde(default = "default_relay_tts_protocol")]
+    pub protocol: String,
+    #[serde(default)]
+    pub base_url: String,
+    #[serde(default)]
+    pub api_key: String,
+    /// 可选：上游合成模型名；留空透传调用方字段。
+    #[serde(default)]
+    pub model: String,
+    /// 可选：默认音色；调用方未带 voice / voice_id 时补上。
+    #[serde(default)]
+    pub voice: String,
+    /// 可选音色白名单与显示名，格式 id|显示名,id2|显示名2；用于私有音色或覆盖公开列表。
+    #[serde(default)]
+    pub voices: String,
+    #[serde(default = "default_relay_timeout")]
+    pub timeout_secs: u64,
+}
+
+impl Default for RelayTtsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            protocol: default_relay_tts_protocol(),
+            base_url: String::new(),
+            api_key: String::new(),
+            model: String::new(),
+            voice: String::new(),
+            voices: String::new(),
+            timeout_secs: default_relay_timeout(),
+        }
+    }
+}
+
+/// 中转站余额查询配置：在线模式向上游查询余额，本机模型模式返回本机模型标识。
+#[derive(Debug, Clone, Deserialize)]
+pub struct RelayBalanceConfig {
+    /// 是否允许在线模式转发余额查询。
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// 可选：余额上游 Base URL；留空跟随大模型上游。
+    #[serde(default)]
+    pub base_url: String,
+    /// 可选：余额上游 API Key；留空跟随大模型上游。
+    #[serde(default)]
+    pub api_key: String,
+    /// 可选：上游余额路径；留空按域名推导（DeepSeek /user/balance、Kimi /v1/users/me/balance）。
+    #[serde(default)]
+    pub path: String,
+    #[serde(default = "default_relay_timeout")]
+    pub timeout_secs: u64,
+}
+
+impl Default for RelayBalanceConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            base_url: String::new(),
+            api_key: String::new(),
+            path: String::new(),
+            timeout_secs: default_relay_timeout(),
+        }
+    }
+}
+
+/// 本机离线 ASR 配置：SenseVoice int8 模型由 sherpa-onnx 推理，不联网、不计费。
+#[derive(Debug, Clone, Deserialize)]
+pub struct RelayLocalAsrConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// model.int8.onnx 绝对路径。
+    #[serde(default)]
+    pub model: String,
+    /// tokens.txt 绝对路径。
+    #[serde(default)]
+    pub tokens: String,
+    /// 识别语言；auto 自动检测，也可写 zh / en / ja / ko / yue。
+    #[serde(default = "default_relay_asr_language")]
+    pub language: String,
+    #[serde(default = "default_relay_num_threads")]
+    pub num_threads: usize,
+}
+
+impl Default for RelayLocalAsrConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            model: String::new(),
+            tokens: String::new(),
+            language: default_relay_asr_language(),
+            num_threads: default_relay_num_threads(),
+        }
+    }
+}
+
+/// 本机离线 TTS 配置：Kokoro 或 VITS 模型由 sherpa-onnx 推理，统一返回 WAV。
+#[derive(Debug, Clone, Deserialize)]
+pub struct RelayLocalTtsConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// 模型类型：kokoro / vits。
+    #[serde(default = "default_relay_tts_kind")]
+    pub kind: String,
+    /// model.int8.onnx 绝对路径。
+    #[serde(default)]
+    pub model: String,
+    /// tokens.txt 绝对路径。
+    #[serde(default)]
+    pub tokens: String,
+    /// Kokoro 的 voices.bin 绝对路径；vits 不需要。
+    #[serde(default)]
+    pub voices: String,
+    /// 拼音 / 注音词典路径（Kokoro 用 lexicon-zh.txt，VITS 用 lexicon.txt）。
+    #[serde(default)]
+    pub lexicon: String,
+    /// 文本正则化 FST 文件列表（phone / number / date 等）。
+    #[serde(default)]
+    pub rule_fsts: Vec<String>,
+    /// 默认说话人编号；手机端传数字音色时覆盖。
+    #[serde(default)]
+    pub speaker: i32,
+    /// 默认语速，1.0 为原速。
+    #[serde(default = "default_relay_tts_speed")]
+    pub speed: f32,
+    #[serde(default = "default_relay_num_threads")]
+    pub num_threads: usize,
+}
+
+impl Default for RelayLocalTtsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            kind: default_relay_tts_kind(),
+            model: String::new(),
+            tokens: String::new(),
+            voices: String::new(),
+            lexicon: String::new(),
+            rule_fsts: Vec::new(),
+            speaker: 0,
+            speed: default_relay_tts_speed(),
+            num_threads: default_relay_num_threads(),
+        }
+    }
+}
+
 /// 应用行为配置：系统提示词、历史上限、会话与插件目录。
 #[derive(Debug, Clone, Deserialize)]
 pub struct AppConfig {
@@ -746,6 +1030,54 @@ fn default_local_port() -> u16 {
 fn default_local_startup_timeout() -> u64 {
     180
 }
+/// 中转站默认监听地址（0.0.0.0，供手机局域网访问，受 Bearer token 保护）。
+fn default_relay_bind() -> String {
+    "0.0.0.0".into()
+}
+/// 中转站默认端口（与管理 API 8787、手机 OpenAI 8894、本机 llama-server 8080 互斥）。
+fn default_relay_port() -> u16 {
+    8895
+}
+/// 中转站默认请求体上限（32 MiB，主要给 ASR 音频上传留余量）。
+fn default_relay_max_body() -> usize {
+    32 * 1024 * 1024
+}
+/// 中转站大模型默认模式：跟随 [api]，它可能是在线服务，也可能是本机 llama-server。
+fn default_relay_llm_mode() -> String {
+    "online".into()
+}
+/// 中转站 ASR 默认协议：OpenAI 兼容 multipart 转写。
+fn default_relay_asr_protocol() -> String {
+    "openai_transcriptions".into()
+}
+/// 中转站 TTS 默认协议：OpenAI 兼容 audio/speech。
+fn default_relay_tts_protocol() -> String {
+    "openai_speech".into()
+}
+/// 中转站上游请求默认超时（秒）。
+fn default_relay_timeout() -> u64 {
+    120
+}
+/// 本机离线语音首次加载权重 + 推理的默认超时（秒）。
+fn default_relay_local_speech_timeout() -> u64 {
+    180
+}
+/// SenseVoice 默认语言：自动检测。
+fn default_relay_asr_language() -> String {
+    "auto".into()
+}
+/// 离线语音默认推理线程数。
+fn default_relay_num_threads() -> usize {
+    2
+}
+/// 本机 TTS 默认模型类型。
+fn default_relay_tts_kind() -> String {
+    "kokoro".into()
+}
+/// 本机 TTS 默认语速。
+fn default_relay_tts_speed() -> f32 {
+    1.0
+}
 
 // ---- Default 实现 ----
 
@@ -773,6 +1105,7 @@ impl Default for Config {
             openai: OpenAiServerConfig::default(),
             outbox: crate::outbox::OutboxConfig::default(),
             local: LocalConfig::default(),
+            relay: RelayConfig::default(),
             plugins: HashMap::new(),
         }
     }
@@ -876,6 +1209,38 @@ impl Config {
                 self.local.enabled = true;
             }
         }
+        // 中转站：开关、端口与三路上游密钥可用环境变量覆盖，密钥不进被跟踪的配置文件。
+        if let Ok(v) = std::env::var("AI_REPLY_RELAY_ENABLED") {
+            self.relay.enabled = matches!(v.to_lowercase().as_str(), "1" | "true" | "yes");
+        }
+        if let Ok(v) = std::env::var("AI_REPLY_RELAY_PORT") {
+            if let Ok(p) = v.trim().parse() {
+                self.relay.port = p;
+            }
+        }
+        if let Ok(v) = std::env::var("AI_REPLY_RELAY_LLM_MODE") {
+            if !v.trim().is_empty() {
+                self.relay.llm.mode = v.trim().to_lowercase();
+            }
+        }
+        if let Ok(v) = std::env::var("AI_REPLY_RELAY_LLM_API_KEY") {
+            self.relay.llm.api_key = v;
+        }
+        if let Ok(v) = std::env::var("AI_REPLY_RELAY_ASR_API_KEY") {
+            self.relay.asr.api_key = v;
+        }
+        if let Ok(v) = std::env::var("AI_REPLY_RELAY_TTS_API_KEY") {
+            self.relay.tts.api_key = v;
+        }
+        if let Ok(v) = std::env::var("AI_REPLY_RELAY_TTS_VOICES") {
+            self.relay.tts.voices = v;
+        }
+        if let Ok(v) = std::env::var("AI_REPLY_RELAY_BALANCE_API_KEY") {
+            self.relay.balance.api_key = v;
+        }
+        if let Ok(v) = std::env::var("AI_REPLY_RELAY_SHERPA_LIB_DIR") {
+            self.relay.sherpa_lib_dir = v;
+        }
         if let Ok(v) = std::env::var("AI_REPLY_BASE_URL") {
             self.api.base_url = v;
         }
@@ -922,6 +1287,80 @@ impl Config {
         }
     }
 
+    /// 上游地址安全校验：只允许 https，或指向本机回环的 http（本机 llama-server）。
+    /// 拒绝带用户名密码的地址与占位符，防止把中转站变成 SSRF 跳板。
+    pub fn is_safe_upstream_url(url: &str) -> bool {
+        let t = url.trim();
+        if t.is_empty() || t.contains('@') || t.contains('{') || t.contains('}') {
+            return false;
+        }
+        if t.starts_with("https://") {
+            return true;
+        }
+        if let Some(rest) = t.strip_prefix("http://") {
+            let host = rest
+                .split('/')
+                .next()
+                .unwrap_or("")
+                .rsplit_once(':')
+                .map(|(h, _)| h.trim_matches('[').trim_matches(']'))
+                .unwrap_or(rest.split('/').next().unwrap_or(""));
+            return matches!(host, "127.0.0.1" | "localhost" | "::1");
+        }
+        false
+    }
+
+    /// 中转站端口与上游地址校验；`--serve` 无头模式也会调用，避免端口冲突静默失败。
+    pub fn validate_relay(&self) -> Result<()> {
+        if !self.relay.enabled {
+            return Ok(());
+        }
+        if self.relay.port == self.server.port {
+            anyhow::bail!("[relay].port {} 与管理 API 端口相同", self.relay.port);
+        }
+        if self.openai.enabled && self.relay.port == self.openai.port {
+            anyhow::bail!("[relay].port {} 与 OpenAI 端点端口相同", self.relay.port);
+        }
+        if self.local.enabled && self.relay.port == self.local.port {
+            anyhow::bail!("[relay].port {} 与本机模型端口相同", self.relay.port);
+        }
+        let mode = self.relay.llm.mode.trim().to_lowercase();
+        if !matches!(mode.as_str(), "online" | "local" | "off") {
+            anyhow::bail!("[relay.llm].mode 只能是 online / local / off");
+        }
+        for (label, url) in [
+            ("relay.llm.base_url", &self.relay.llm.base_url),
+            ("relay.asr.base_url", &self.relay.asr.base_url),
+            ("relay.tts.base_url", &self.relay.tts.base_url),
+            ("relay.balance.base_url", &self.relay.balance.base_url),
+        ] {
+            if !url.trim().is_empty() && !Self::is_safe_upstream_url(url) {
+                anyhow::bail!("{label} 必须是无凭证的 https 地址或本机回环 http 地址");
+            }
+        }
+        if self.relay.local_asr.enabled {
+            for (label, path) in [
+                ("relay.local_asr.model", &self.relay.local_asr.model),
+                ("relay.local_asr.tokens", &self.relay.local_asr.tokens),
+            ] {
+                if path.trim().is_empty() || !Path::new(path.trim()).is_file() {
+                    anyhow::bail!("{label} 必须指向存在的模型文件");
+                }
+            }
+        }
+        if self.relay.local_tts.enabled {
+            for (label, path) in [
+                ("relay.local_tts.model", &self.relay.local_tts.model),
+                ("relay.local_tts.tokens", &self.relay.local_tts.tokens),
+            ] {
+                if path.trim().is_empty() || !Path::new(path.trim()).is_file() {
+                    anyhow::bail!("{label} 必须指向存在的模型文件");
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// 判断 API 端点是否指向本机回环地址（本机模型无需真实 API Key）。
     pub fn is_local_endpoint(&self) -> bool {
         let base = self.api.base_url.trim().to_lowercase();
@@ -955,6 +1394,7 @@ impl Config {
         if caps.supports_file_parsing && caps.files_api.trim().is_empty() {
             anyhow::bail!("开启 api.capabilities.supports_file_parsing 时必须填写 https files_api");
         }
+        self.validate_relay()?;
         Ok(())
     }
 

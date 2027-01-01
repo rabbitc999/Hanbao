@@ -4,7 +4,7 @@
 
 ## 真相源与口径
 
-- Android APK 版本 **1.0.0**，以 `app/build.gradle.kts` 的 `versionName` 为准；`versionCode` 单调不减，当前 106。App 单测 860 项、CLI 275 项全过；发布 tag 为三段式 `vX.Y.Z`，只发 GitHub Releases APK，不上架商店。
+- Android APK 版本 **1.0.0**，以 `app/build.gradle.kts` 的 `versionName` 为准；`versionCode` 单调不减，当前 106。App 单测 866 项、CLI 298 项全过；发布 tag 为三段式 `vX.Y.Z`，只发 GitHub Releases APK，不上架商店。
 - 插件源码真相源是根 `plugins/`，`app/src/main/assets/plugins/` 是构建产物；JNI 包名 `com.rabbitc.hanbao.lua.jni`，改 `android-lua/src/lib.rs` 必须重编两 ABI `.so` 并跑 host-test。APK 默认只装 `arm64-v8a` 一套 so（避免 x86_64 让体积膨胀），CI 用 `-PincludeX86=true` 验证 x86_64 可打包后删除验证 APK。
 - 版本号、单测项数、数据库 schema、插件名单与语音失败行为等易漂移口径集中在 `doc/08-项目口径说明.md`，其它文档链接指向、不重复列举具体值；改动时先改代码真相源，再只更新该文档一处，最后跑 `python tools/ci_gate.py` 核对门禁同步口径。
 

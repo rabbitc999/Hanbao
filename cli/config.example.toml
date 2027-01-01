@@ -200,3 +200,101 @@ reasoning_budget = 4096   # 0=关闭思考，-1=不限
 port = 8080
 auto_start = true
 startup_timeout_secs = 180
+
+# ───────────── 手机局域网中转站（--serve 全量服务自动启动）─────────────
+# 把在线大模型 / ASR / TTS 与本机离线模型收拢到一个局域网入口，手机端只需持有
+# [server] 的 Bearer token，不直接接触任何上游服务商 Key。
+# 手机端 AI 服务 Base URL 填 http://<PC-IP>:8895，API Key 填 <data_dir>/server_token 内容。
+# 对话请求透明转发：手机端仍负责 DSH 上下文、人格、插件与记忆，PC 端不重复组装。
+# 安全边界：上游地址只允许 https 或本机回环 http，拒绝带凭证 / 占位符 URL；
+# 上游错误按原状态码透传且错误体脱敏，不回显响应头。
+[relay]
+enabled = false
+bind = "0.0.0.0"
+port = 8895                # 与 [server] / [openai] / [local] 端口互斥
+max_body_bytes = 33554432  # 32 MiB，主要约束 ASR 音频上传
+# 可选：sherpa-onnx C API 与 onnxruntime 所在目录；留空自动探测本机 Python 包中的 lib 目录。
+# 配置后进程内直接加载原生库，不再调用 Python。
+sherpa_lib_dir = ""
+local_speech_timeout_secs = 180
+
+# 大模型转发：online=在线服务，local=[local].port 的 llama-server（完全离线），off=关闭
+[relay.llm]
+mode = "local"
+# base_url = ""            # 可选：留空跟随 [api].base_url
+# api_key = ""             # 可选：留空跟随 [api].api_key
+# model = ""               # 可选：固定模型名；留空透传调用方 model
+timeout_secs = 120
+
+# 余额：/user/balance 与 /v1/user/balance；mode=local 时固定返回本机模型标识，不触发低余额提醒
+[relay.balance]
+enabled = true
+# base_url = ""
+# api_key = ""
+# path = ""                # 留空按域名推导 DeepSeek /user/balance、Kimi /v1/users/me/balance
+timeout_secs = 30
+
+# 在线 ASR 转发：openai_transcriptions / deepseek_tools / dashscope_audio
+# 手机端统一发 OpenAI 兼容 multipart，中转站按协议转换并统一返回 {"text": "..."}。
+# openai_transcriptions: OpenAI / GLM / MiniMax / 硅基流动（base_url 填到 /v1 或 /api/paas/v4）
+#   base_url = "https://api.openai.com/v1"           model = "gpt-transcribe"
+#   base_url = "https://open.bigmodel.cn/api/paas/v4" model = "glm-asr-2512"
+# deepseek_tools：只上传 file，不带 model
+#   base_url = "https://api.deepseek.com/v1"
+# dashscope_audio：JSON + Base64 Data URI，响应 output.text 归一
+#   base_url = "https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+#   model = "qwen-audio-3.1-asr-flash"
+[relay.asr]
+enabled = false
+protocol = "openai_transcriptions"
+# base_url = ""
+# api_key = ""
+# model = ""
+timeout_secs = 120
+
+# 在线 TTS 转发：openai_speech / deepseek_tools / dashscope_tts / minimax_t2a / elevenlabs_tts
+# 手机端统一发 OpenAI 兼容 JSON，中转站按上游协议转换；WAV 或 MP3 由响应 Content-Type 告知手机端。
+# 音色清单由 GET /relay/audio/models 提供，手机端据此铺角色音色芯片；
+# 手机端传了清单外的音色会在发请求前回退 voice 默认音色；上游报错按原状态码脱敏转回手机。
+# openai_speech：返回 WAV
+#   base_url = "https://api.openai.com/v1"           voice = "alloy"
+#   base_url = "https://open.bigmodel.cn/api/paas/v4" voice = "tongtong"
+# deepseek_tools：text / voice_id(stella|tide) / format=wav，返回 WAV
+#   base_url = "https://api.deepseek.com/v1"         voice = "stella"
+# dashscope_tts：返回 output.audio.url，中转站在 https 白名单内下载后返回 WAV
+#   base_url = "https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+#   voice = "longanhuan_v3.1"
+# minimax_t2a：解析 data.audio 的 hex MP3，返回 audio/mpeg
+#   base_url = "https://api.minimax.cn/v1"           voice = "female-shaonv"
+# elevenlabs_tts：音色进 URL 路径，xi-api-key 鉴权，返回 audio/mpeg
+#   base_url = "https://api.elevenlabs.io"           voice = "<ElevenLabs 音色 ID>"
+[relay.tts]
+enabled = false
+protocol = "openai_speech"
+# base_url = ""
+# api_key = ""
+# model = ""
+# voice = ""
+# voices = ""             # 可选音色白名单与显示名，格式 id|显示名,id2|显示名2
+timeout_secs = 120
+
+# 本机离线 ASR（SenseVoice int8，经 sherpa-onnx C API 推理，不联网）
+[relay.local_asr]
+enabled = false
+model = ""                 # .../sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/model.int8.onnx
+tokens = ""                # 同目录 tokens.txt
+language = "auto"          # auto / zh / en / ja / ko / yue
+num_threads = 2
+
+# 本机离线 TTS（Kokoro 或 VITS，经 sherpa-onnx C API 推理，返回 WAV）
+[relay.local_tts]
+enabled = false
+kind = "kokoro"            # kokoro / vits
+model = ""                 # .../kokoro/model.int8.onnx
+tokens = ""                # .../kokoro/tokens.txt
+voices = ""                # .../kokoro/voices.bin（vits 不需要）
+lexicon = ""               # .../kokoro/lexicon-zh.txt
+rule_fsts = []             # [".../phone-zh.fst", ".../number-zh.fst", ".../date-zh.fst"]
+speaker = 0
+speed = 1.0
+num_threads = 2

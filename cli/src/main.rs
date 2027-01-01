@@ -473,6 +473,7 @@ async fn run() -> Result<()> {
             qq_handle.clone(),
             weixin_handle.clone(),
             config_abs,
+            cfg.clone(),
         )
         .await;
     }

@@ -27,17 +27,8 @@ import android.widget.LinearLayout
 import com.rabbitc.hanbao.ui.avatar.Gender
 import com.rabbitc.hanbao.ui.avatar.GenderPicker
 import com.rabbitc.hanbao.R
-import com.rabbitc.hanbao.core.NativeFeatures
 import com.rabbitc.hanbao.core.theme.ThemeStyle
-import com.rabbitc.hanbao.core.ai.AiPropertyOverride
-import com.rabbitc.hanbao.core.ai.AiServiceResolver
-import com.rabbitc.hanbao.core.ai.ModalityToggle
-import com.rabbitc.hanbao.core.ai.OpenAiCompatibleClient
 import com.rabbitc.hanbao.core.companion.PersonaSettings
-import com.rabbitc.hanbao.core.data.ProviderCatalog
-import com.rabbitc.hanbao.core.voice.KokoroModel
-import com.rabbitc.hanbao.core.voice.KokoroVoices
-import com.rabbitc.hanbao.core.data.db.AiProviderEntity
 import com.rabbitc.hanbao.core.data.db.AppDatabase
 import com.rabbitc.hanbao.core.data.db.CompanionEntity
 import com.rabbitc.hanbao.core.data.db.getBool
@@ -63,7 +54,7 @@ import kotlinx.serialization.json.Json
  * 角色创建 / 编辑页。
  *
  * 这是一个长表单（基础信息 + 角色定位与能力 + 军师设定 + 性格 + 文字扮演资料 + 关系 +
- * 角色专属记忆压缩思考 + 提示词增强入口 + 绑定服务），
+ * 提示词增强与 AI 设置入口），模型与音色等 AI 设置已拆到 [CompanionAiSettingsActivity]，
  * 放在独立 Activity 里整屏滚动，不设保存按钮：已有角色改动任意输入或选项即自动落库；
  * 新建角色只在退出本 Activity 时一次性创建（填完名字不会提前建库），
  * 列表页由 Room 的 Flow 自动刷新，无需回调。
@@ -96,6 +87,8 @@ class CompanionEditActivity : AppCompatActivity() {
     ) {
         save()
     }
+    /** 本次返回是否来自 AI 设置页；置位后需要从数据库重新读回 AI 字段，防止旧草稿覆盖。 */
+    private var aiSettingsReturned = false
 
     private val styles = mutableSetOf<String>()
     private val dynamics = mutableSetOf<String>()
@@ -119,26 +112,14 @@ class CompanionEditActivity : AppCompatActivity() {
     private var relation: RelationProfile = RelationProfile()
     /** 自定义关系的文字（kind=CUSTOM 时）。 */
     private var kindCustomLabel: String = ""
-    private var providerId: Long = 0L
-    /** 角色耳朵（ASR 服务）：0 = 默认与大脑一致，-1 = 不使用，>0 = 指定服务。 */
-    private var earProviderId: Long = AiServiceResolver.INHERIT_BRAIN
-    /** 角色眼睛开关：开 = 跟随大脑做图片识别，关 = 不使用；落库为 eyeProviderId 的 0 / -1。 */
-    private var eyeEnabled: Boolean = true
-    /** 角色手掌开关：开 = 跟随大脑做文件解析，关 = 不使用；落库为 handProviderId 的 0 / -1。 */
-    private var handEnabled: Boolean = true
-    /** 角色嘴巴（语音合成服务）：0 = 默认与大脑一致，-1 = 系统默认合成，>0 = 指定服务。 */
-    private var mouthProviderId: Long = AiServiceResolver.INHERIT_BRAIN
-    /** 角色嘴巴的在线语音合成音色 id；空 = 跟随服务商目录默认音色。 */
-    private var mouthVoice: String = ""
-    /** 是否选中了音色标签末尾的自定义项。 */
-    private var mouthVoiceCustom: Boolean = false
-
-    /** 角色自己的单一 AI 属性：感情温度与深度思考；不再按 AI 服务单独设置。 */
-    private var aiThinkingMode = 0
-    private var aiTemperature = AiPropertyOverride.DEFAULT_TEMPERATURE
     private var longDoc: String = ""
-    /** 角色专属压缩时开启思考：默认关，只影响本角色摘要归纳，不进全局设置。 */
+    /**
+     * 角色专属压缩时开启思考：默认关，只影响本角色摘要归纳，不进全局设置。
+     * 控件在 [CompanionAiSettingsActivity]，本页只负责随人格草稿一起回写、不被旧值覆盖。
+     */
     private var summaryThinking: Boolean = ChatSummarySettings.DEFAULT_THINKING
+    /** 角色嘴巴音色镜像：控件在 AI 设置页，本页随人格草稿原样回写，避免重编 JSON 时抹掉。 */
+    private var mouthVoice: String = ""
 
     // ---- 角色定位、能力开关与军师设定：与 PersonaSettings 的键一一对应 ----
     /** 角色定位：`COMPANION` / `ADVISOR`，空串 = 尚未选择；选定一次后即锁定，不可二次修改。 */
@@ -174,8 +155,6 @@ class CompanionEditActivity : AppCompatActivity() {
     private var gender: Gender = Gender.SECRET
     /** 自定义时用户自己填的那几个字（存进档案时拼成 `CUSTOM:xxx`）。 */
     private var genderText: String = ""
-
-    private var providers: List<AiProviderEntity> = emptyList()
 
     /** 上传形象图：选完先进裁剪页，确认后才存进私有目录，avatarUri 记 file: 路径。 */
     private val avatarPicker: ActivityResultLauncher<PickVisualMediaRequest> =
@@ -267,17 +246,26 @@ class CompanionEditActivity : AppCompatActivity() {
                 }
             }
         }
+        // AI 设置入口：大脑、耳朵、嘴巴与音色在独立页维护，改动即落库；
+        // 新建角色尚未落库时先补一次保存，拿到 id 再进，返回时由 onResume 读回 AI 字段。
+        binding.rowOpenAiSettings.setOnClickListener {
+            lifecycleScope.launch {
+                if (!hasSavedRole) save()
+                if (companionId > 0L) {
+                    aiSettingsReturned = true
+                    startActivity(
+                        CompanionAiSettingsActivity.intent(this@CompanionEditActivity, companionId),
+                    )
+                } else {
+                    Toast.makeText(this@CompanionEditActivity, "先给角色起个名字", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
         // 整行进独立页编辑：把当前文字带过去，回来时 docEditor 收最终文字。
         binding.rowOpenDoc.setOnClickListener {
             docEditor.launch(RoleplayDocActivity.intent(this, longDoc, binding.nameInput.text?.toString().orEmpty()))
         }
         autoSave.watch(binding.nameInput)
-        // 压缩思考是本角色专属设置，改动随表单一起写进 personalityJson，与其他角色互不影响
-        binding.summaryThinkingSwitch.setOnCheckedChangeListener { _, checked ->
-            if (loading) return@setOnCheckedChangeListener
-            summaryThinking = checked
-            autoSave.trigger()
-        }
         // ---- 角色能力与军师文本输入 ----
         // 情绪 / 关系两项为本角色级权限开关：缺省开启，改动即时落库，不影响其他角色。
         binding.moodEnabledSwitch.setOnCheckedChangeListener { _, checked ->
@@ -296,17 +284,6 @@ class CompanionEditActivity : AppCompatActivity() {
             companionMode = checked
             autoSave.trigger()
         }
-        // 眼睛 / 手掌改为开关：开 = 跟随大脑服务，关 = 不使用；保存时写 0 / -1
-        binding.eyeEnabledSwitch.setOnCheckedChangeListener { _, checked ->
-            if (loading) return@setOnCheckedChangeListener
-            eyeEnabled = checked
-            autoSave.trigger()
-        }
-        binding.handEnabledSwitch.setOnCheckedChangeListener { _, checked ->
-            if (loading) return@setOnCheckedChangeListener
-            handEnabled = checked
-            autoSave.trigger()
-        }
         // 自定义场景与背景资料都是防抖自动保存；回填期间由 loading 屏蔽，避免半填状态落库。
         binding.advisorSceneInput.doAfterTextChanged { editable ->
             if (loading) return@doAfterTextChanged
@@ -320,14 +297,6 @@ class CompanionEditActivity : AppCompatActivity() {
             advisorProfile = editable?.toString().orEmpty()
             autoSave.trigger()
         }
-        // 角色音色：自定义输入框只在选中自定义项时写入角色档案，随人格草稿自动保存。
-        binding.mouthVoiceInput.doAfterTextChanged { editable ->
-            if (loading) return@doAfterTextChanged
-            if (mouthVoiceCustom) {
-                mouthVoice = editable?.toString().orEmpty().trim()
-                autoSave.trigger()
-            }
-        }
         // 不让 Ta 修改关系已改为角色级设置（存 personalityJson），
         // 仅陪伴类型可见，聊天全局设置页与 app_settings 不再读写旧锁键。
         binding.relationLockSwitch.setOnCheckedChangeListener { _, checked ->
@@ -339,7 +308,6 @@ class CompanionEditActivity : AppCompatActivity() {
         customCatalog = com.rabbitc.hanbao.core.companion.CustomTraitsStore.load(this)
         allSliderKeys.forEach { sliders[it] = 50 }
         buildSliders()
-        buildAiPropertyControls()
         // 标签先按默认空选中铺好，首帧就有内容；角色读回来后再同步选中态，
         // 避免整组 Chip 等到 load() 结束才 addView，出现第二帧突然长出来的感觉。
         buildChipGroups()
@@ -351,13 +319,9 @@ class CompanionEditActivity : AppCompatActivity() {
         lifecycleScope.launch { load() }
     }
 
-    /** 从扮演资料页返回前台时，取走它在编辑期间实时回传的最新文字。 */
+    /** 从扮演资料页返回前台时，取走实时回传的最新文字；从二级页返回时读回角色级字段。 */
     override fun onResume() {
         super.onResume()
-        // 从 AI 服务页下载完模型回来，刷新本地音色下方的未下载提示
-        if (::binding.isInitialized && mouthProviderId == AiServiceResolver.LOCAL_TTS) {
-            renderMouthVoiceChips()
-        }
         RoleplayDocActivity.takeLiveText()?.let { text ->
             if (text != longDoc) {
                 longDoc = text.take(CompanionsViewModel.LONG_DOC_LIMIT)
@@ -365,14 +329,21 @@ class CompanionEditActivity : AppCompatActivity() {
                 autoSave.trigger()
             }
         }
-        // 从提示词增强页返回时把角色级增强设置重新读进草稿，
-        // 避免随后编辑本页其它字段时按旧草稿覆盖子页刚写的值。
+        // 从提示词增强页或 AI 设置页返回时重新读库里的角色级字段，
+        // 尤其 AI 设置页改的是 CompanionEntity 的 AI 列，本页后续 save() 若仍拿旧
+        // existing 做 copy 会把子页刚写的值整个覆盖回去。
         if (companionId > 0L) {
             lifecycleScope.launch {
                 val fresh = withContext(Dispatchers.IO) {
-                    db.companionDao().getById(companionId)?.personalityJson
+                    db.companionDao().getById(companionId)
+                } ?: return@launch
+                if (aiSettingsReturned) {
+                    aiSettingsReturned = false
+                    existing = fresh
+                    summaryThinking = ChatSummarySettings.thinkingOf(fresh.personalityJson)
+                    mouthVoice = PersonaSettings.mouthVoiceOf(fresh.personalityJson)
                 }
-                if (!fresh.isNullOrBlank()) pluginEnhancement = RolePluginEnhancements.of(fresh)
+                pluginEnhancement = RolePluginEnhancements.of(fresh.personalityJson)
             }
         }
     }
@@ -419,21 +390,12 @@ class CompanionEditActivity : AppCompatActivity() {
         // 表单项很多、回填会连续触发 setText / isChecked / slider 赋值，
         // 期间由 [loading] 屏蔽自动保存，避免把半填状态写成一个新角色。
         loading = true
-        providers = db.aiProviderDao().getAll()
         existing = if (companionId > 0) db.companionDao().getById(companionId) else null
 
         existing?.let { c ->
             binding.nameInput.setText(c.name)
             relation = RelationCodec.read(c.personalityJson)
             kindCustomLabel = relation.customLabel
-            applyAiPropertyValues(c)
-            providerId = c.boundProviderId
-            earProviderId = c.earProviderId
-            // 眼睛 / 手掌只保留开关语义：落库的 -1 表示关闭，其余（含历史指定服务）一律按开启处理。
-            eyeEnabled = ModalityToggle.isEnabled(c.eyeProviderId)
-            handEnabled = ModalityToggle.isEnabled(c.handProviderId)
-            mouthProviderId = c.mouthProviderId
-            mouthVoice = PersonaSettings.mouthVoiceOf(c.personalityJson)
             avatarRef = c.avatarUri
             gender = if (relation.companionGender.isBlank()) {
                 // 老数据没存性别：按头像预设猜一个，让头像组落在合理的一边
@@ -453,6 +415,7 @@ class CompanionEditActivity : AppCompatActivity() {
             mbti = p.mbti
             longDoc = p.longDoc
             summaryThinking = ChatSummarySettings.thinkingOf(c.personalityJson)
+            mouthVoice = PersonaSettings.mouthVoiceOf(c.personalityJson)
             // 角色定位 / 能力 / 军师设定统一走 PersonaSettings 读取，缺键自动回落默认。
             // 已落库角色缺 personaKind 时自动归为陪伴并锁定；
             // 只有新建角色才保留未选状态，供本页首次选择一次。
@@ -478,10 +441,7 @@ class CompanionEditActivity : AppCompatActivity() {
                 (application as? CompanionApp)?.pluginManager?.allManifests().orEmpty(),
             )
         }
-        binding.summaryThinkingSwitch.isChecked = summaryThinking
         // 回填在 loading=true 期间完成，开关监听器不会触发自动保存。
-        binding.eyeEnabledSwitch.isChecked = eyeEnabled
-        binding.handEnabledSwitch.isChecked = handEnabled
         binding.moodEnabledSwitch.isChecked = moodEnabled
         binding.relationEnabledSwitch.isChecked = relationEnabled
         binding.companionModeSwitch.isChecked = companionMode
@@ -493,9 +453,6 @@ class CompanionEditActivity : AppCompatActivity() {
         syncChipSelections()
         fillGenders()
         applySliderValues()
-        buildProviderChips()
-        buildModalityChips()
-        renderMouthVoiceChips()
         renderDoc()
         renderAvatarSelection()
         refresh()
@@ -875,38 +832,6 @@ class CompanionEditActivity : AppCompatActivity() {
         }
     }
 
-    // ---------- 角色单一 AI 属性 ----------
-
-    /**
-     * 感情温度与深度思考是角色自己的单一属性，直接放在角色功能卡片里，
-     * 不再用总开关包裹，也不再按 AI 服务分别设置。
-     *
-     * 深度思考用 MaterialSwitch：勾选写 2（开启）、取消写 0（关闭），与 OpenAiCompatibleClient
-     * 的编码保持一致；温度行与性格强度一致：左标题、中滑杆、右实时数值。
-     */
-    private fun buildAiPropertyControls() {
-        binding.aiTempSlider.addOnChangeListener { _, value, fromUser ->
-            aiTemperature = value.toDouble()
-            binding.aiTempValue.text = "%.2f".format(value)
-            if (fromUser) autoSave.trigger()
-        }
-        binding.aiThinkingGroup.setOnCheckedChangeListener { _, checked ->
-            if (loading) return@setOnCheckedChangeListener
-            aiThinkingMode = if (checked) 2 else 0
-            autoSave.trigger()
-        }
-    }
-
-    /** 从角色档案回填单一 AI 属性；历史 -1（跟随服务）归位为默认值。 */
-    private fun applyAiPropertyValues(c: CompanionEntity) {
-        val props = AiPropertyOverride.resolve(c.aiTemperature, c.aiThinkingMode)
-        aiTemperature = props.temperature
-        aiThinkingMode = props.thinkingMode
-        binding.aiTempSlider.value = aiTemperature.toFloat()
-        binding.aiTempValue.text = "%.2f".format(aiTemperature)
-        binding.aiThinkingGroup.isChecked = aiThinkingMode == 2
-    }
-
     /**
      * newChip相关处理。
      *
@@ -954,234 +879,6 @@ class CompanionEditActivity : AppCompatActivity() {
             val label = row.findViewById<android.widget.TextView>(R.id.value)
             slider.value = value.toFloat()
             label.text = value.toString()
-        }
-    }
-
-    // ---------- 绑定服务 ----------
-
-    /**
-     * 构建ProviderChips。
-     */
-    private fun buildProviderChips() {
-        binding.providerGroup.removeAllViews()
-        // 裁剪包（--no-llm / --no-onnx）没有本机大模型运行库，不把本机模型行摆进回复模型选项
-        val visibleProviders = if (NativeFeatures.hasLocalLlm()) {
-            providers
-        } else {
-            providers.filter { it.protocol != com.rabbitc.hanbao.core.local.LocalLlmProtocol.PROTOCOL }
-        }
-        val names = listOf("默认") + visibleProviders.map { it.name }
-        val ids = listOf(0L) + visibleProviders.map { it.id }
-        names.forEachIndexed { index, name ->
-            val chip = newChip(binding.providerGroup, name)
-            chip.isChecked = ids[index] == providerId
-            chip.setOnClickListener {
-                for (i in 0 until binding.providerGroup.childCount) {
-                    (binding.providerGroup.getChildAt(i) as? Chip)?.isChecked =
-                        binding.providerGroup.getChildAt(i) === chip
-                }
-                providerId = ids[index]
-                if (mouthProviderId == AiServiceResolver.INHERIT_BRAIN) {
-                    renderMouthVoiceChips(resetIfUnavailable = true)
-                }
-                autoSave.trigger()
-            }
-            binding.providerGroup.addView(chip)
-        }
-    }
-
-    // ---------- 角色感官能力（耳朵 / 眼睛 / 手掌 / 嘴巴） ----------
-
-    /**
-     * 构建耳朵 / 嘴巴两组服务选择芯片。
-     *
-     * 眼睛和手掌在页面上是开关，不再选服务商：开 = 跟随大脑，关 = 不使用，因此这里不铺芯片。
-     * 耳朵固定系统、默认（跟随大脑）；嘴巴固定系统、本地、默认（跟随大脑），再列出具备对应能力的 AI 服务。
-     * 已选中的服务即使后来被关掉能力也保留选项，避免回填后整组都没选中、静默丢配置；
-     * 真正的接口可用性由 AiServiceResolver 的 resolveEar / resolveMouth 在使用时校验。
-     */
-    private fun buildModalityChips() {
-        // 裁剪包（--no-onnx）既没有 onnx 本地语音，也没有本机大模型：本地语音选项收起，
-        // 耳朵与嘴巴原本的“系统”项直接改叫“不使用”，含义更贴近实际
-        val hasOnnx = NativeFeatures.hasOnnx()
-        val noneLabel = if (hasOnnx) "系统" else "不使用"
-        buildModalityChipGroup(
-            group = binding.earProviderGroup,
-            current = earProviderId,
-            capable = { it.supportsSpeechRecognition },
-            noneLabel = noneLabel,
-            noneFirst = true,
-        ) { earProviderId = it }
-        buildModalityChipGroup(
-            group = binding.mouthProviderGroup,
-            current = mouthProviderId,
-            capable = { it.supportsSpeechSynthesis },
-            noneLabel = noneLabel,
-            noneFirst = true,
-            includeLocal = hasOnnx,
-        ) {
-            mouthProviderId = it
-            renderMouthVoiceChips(resetIfUnavailable = true)
-        }
-    }
-
-    /**
-     * 铺一组感官服务单选芯片；点击即更新状态并触发自动保存。
-     *
-     * 用 [setOnClickListener] 手动维护单选，不用 ChipGroup 的 checkedStateListener：
-     * 回填程序化设置 isChecked 时不该触发保存。
-     */
-    private fun buildModalityChipGroup(
-        group: ChipGroup,
-        current: Long,
-        capable: (AiProviderEntity) -> Boolean,
-        noneLabel: String = "不使用",
-        noneFirst: Boolean = false,
-        includeLocal: Boolean = false,
-        onPick: (Long) -> Unit,
-    ) {
-        group.removeAllViews()
-        val defaults = buildList {
-            if (noneFirst) {
-                add(noneLabel to AiServiceResolver.DISABLED)
-                if (includeLocal) add("本地" to AiServiceResolver.LOCAL_TTS)
-                add("默认" to AiServiceResolver.INHERIT_BRAIN)
-            } else {
-                add("默认" to AiServiceResolver.INHERIT_BRAIN)
-                if (includeLocal) add("本地" to AiServiceResolver.LOCAL_TTS)
-                add(noneLabel to AiServiceResolver.DISABLED)
-            }
-        }
-        val options = defaults + providers.filter { capable(it) || it.id == current }.map { it.name to it.id }
-        options.forEach { (label, id) ->
-            val chip = newChip(group, label)
-            chip.isChecked = id == current
-            chip.setOnClickListener {
-                for (i in 0 until group.childCount) {
-                    (group.getChildAt(i) as? Chip)?.isChecked = group.getChildAt(i) === chip
-                }
-                onPick(id)
-                autoSave.trigger()
-            }
-            group.addView(chip)
-        }
-    }
-
-    /**
-     * 当前嘴巴实际对应的服务：默认跟随大脑（角色绑定服务或全局默认），系统 / 无服务返回 null。
-     */
-    private fun mouthProviderForUi(): AiProviderEntity? {
-        val targetId = when (mouthProviderId) {
-            AiServiceResolver.DISABLED, AiServiceResolver.LOCAL_TTS -> return null
-            AiServiceResolver.INHERIT_BRAIN ->
-                if (providerId > 0) providerId else providers.firstOrNull { it.isDefault }?.id ?: return null
-            else -> mouthProviderId
-        }
-        return providers.firstOrNull { it.id == targetId }
-    }
-
-    /**
-     * 按角色当前嘴巴服务铺音色标签。
-     *
-     * 嘴巴选本地时铺 8 个 Kokoro 中文音色芯片，不给自定义输入，模型未下载时在下方显示提示；
-     * 在线服务按目录公开音色铺标签并在末尾固定一个自定义项，目录没有公开音色（如 ElevenLabs）
-     * 时直接展开自定义。音色跟角色走，填了不在列表里的音色 ID 就落到自定义并展开输入框。
-     * 嘴巴选系统或服务不支持语音合成时整块隐藏。
-     *
-     * @param resetIfUnavailable 服务商切换后旧音色不再适用时，重置为新服务的默认音色
-     */
-    private fun renderMouthVoiceChips(resetIfUnavailable: Boolean = false) {
-        val local = mouthProviderId == AiServiceResolver.LOCAL_TTS
-        val provider = if (local) null else mouthProviderForUi()
-        val enabled = local || (provider != null && provider.supportsSpeechSynthesis)
-        binding.mouthVoiceLabel.isVisible = enabled
-        binding.mouthVoiceGroup.isVisible = enabled
-        binding.mouthVoiceHint.isVisible = local && !KokoroModel.isReady(this)
-        if (!enabled) {
-            binding.mouthVoiceInput.isVisible = false
-            return
-        }
-        val options: List<Pair<String, String>> = if (local) {
-            KokoroVoices.VOICES.map { it.id to it.label }
-        } else {
-            ProviderCatalog.ttsVoicesFor(provider!!.name, provider.baseUrl).map { it.id to it.label }
-        }
-        val allowCustom = !local
-        val desired = mouthVoice.trim()
-        if ((resetIfUnavailable || local) && desired.isNotEmpty() && options.none { it.first == desired }) {
-            mouthVoice = ""
-        }
-        val current = mouthVoice.trim()
-        val matched = options.firstOrNull { it.first == current }
-        binding.mouthVoiceGroup.removeAllViews()
-
-        val voiceChips = options.map { (id, label) ->
-            val chip = newChip(binding.mouthVoiceGroup, label)
-            chip.setOnClickListener {
-                selectSingleMouthVoiceChip(chip)
-                mouthVoiceCustom = false
-                mouthVoice = id
-                syncMouthVoiceVisibility()
-                if (!loading) autoSave.trigger()
-            }
-            binding.mouthVoiceGroup.addView(chip)
-            id to chip
-        }
-        var customChip: Chip? = null
-        if (allowCustom) {
-            val chip = newChip(binding.mouthVoiceGroup, "自定义")
-            chip.setOnClickListener {
-                selectSingleMouthVoiceChip(chip)
-                mouthVoiceCustom = true
-                syncMouthVoiceVisibility()
-                if (binding.mouthVoiceInput.text.toString().isBlank()) {
-                    binding.mouthVoiceInput.setText(mouthVoice)
-                }
-                if (!loading) autoSave.trigger()
-                binding.mouthVoiceInput.requestFocus()
-            }
-            binding.mouthVoiceGroup.addView(chip)
-            customChip = chip
-        }
-
-        val useCustom = allowCustom && (
-            (current.isNotEmpty() && matched == null) ||
-                (options.isEmpty() && current.isEmpty())
-            )
-        mouthVoiceCustom = useCustom
-        if (useCustom && customChip != null) {
-            selectSingleMouthVoiceChip(customChip)
-            mouthVoice = current
-            if (binding.mouthVoiceInput.text.toString() != current) {
-                binding.mouthVoiceInput.setText(current)
-            }
-        } else {
-            val targetId = matched?.first
-                ?: if (local) KokoroVoices.DEFAULT_ID else options.first().first
-            val chip = voiceChips.first { it.first == targetId }.second
-            selectSingleMouthVoiceChip(chip)
-            mouthVoice = targetId
-            if (binding.mouthVoiceInput.text.isNotEmpty()) binding.mouthVoiceInput.setText("")
-        }
-        syncMouthVoiceVisibility()
-    }
-
-    /** 嘴巴选系统或服务不支持语音合成时隐藏整块音色设置；本地模型未下载时显示提示行。 */
-    private fun syncMouthVoiceVisibility() {
-        val local = mouthProviderId == AiServiceResolver.LOCAL_TTS
-        val provider = if (local) null else mouthProviderForUi()
-        val enabled = local || (provider != null && provider.supportsSpeechSynthesis)
-        binding.mouthVoiceLabel.isVisible = enabled
-        binding.mouthVoiceGroup.isVisible = enabled
-        binding.mouthVoiceHint.isVisible = local && !KokoroModel.isReady(this)
-        binding.mouthVoiceInput.isVisible = enabled && mouthVoiceCustom
-    }
-
-    /** 手动维护音色芯片单选，避免程序化回填触发 ChipGroup 监听。 */
-    private fun selectSingleMouthVoiceChip(target: Chip) {
-        for (i in 0 until binding.mouthVoiceGroup.childCount) {
-            (binding.mouthVoiceGroup.getChildAt(i) as? Chip)?.isChecked =
-                binding.mouthVoiceGroup.getChildAt(i) === target
         }
     }
 
@@ -1420,10 +1117,9 @@ class CompanionEditActivity : AppCompatActivity() {
             val payload = json.encodeToString(PersonalityDraft.serializer(), draft)
             val current = existing
             val created = current == null
-            // 温度与深度思考直接作为角色的单一属性落库；
-            // 文件解析恒写 -1：能力归属手掌（AI 服务选择），旧覆盖值不再参与解析。
-            val savedTemp = aiTemperature.coerceIn(0.0, OpenAiCompatibleClient.MAX_TEMPERATURE)
-            val savedThinking = aiThinkingMode
+            // AI 列（大脑 / 耳朵 / 眼睛 / 手掌 / 嘴巴 / 温度 / 思考）由
+            // CompanionAiSettingsActivity 独占维护；已有角色这里只做 current.copy 保留它们，
+            // 新建角色用 CompanionEntity 默认值，与 AI 设置页的初始态一致。
             val base = if (current == null) {
                 CompanionEntity(
                     name = name,
@@ -1432,15 +1128,6 @@ class CompanionEditActivity : AppCompatActivity() {
                         payload,
                         relation.copy(companionGender = Gender.encode(gender, genderText)),
                     ),
-                    boundProviderId = providerId,
-                    earProviderId = earProviderId,
-                    eyeProviderId = ModalityToggle.providerId(eyeEnabled),
-                    handProviderId = ModalityToggle.providerId(handEnabled),
-                    mouthProviderId = mouthProviderId,
-                    aiOverrideEnabled = false,
-                    aiTemperature = savedTemp,
-                    aiThinkingMode = savedThinking,
-                    aiFileParsingOverride = -1,
                 )
             } else {
                 current.copy(
@@ -1450,16 +1137,7 @@ class CompanionEditActivity : AppCompatActivity() {
                         payload,
                         relation.copy(companionGender = Gender.encode(gender, genderText)),
                     ),
-                    boundProviderId = providerId,
-                    earProviderId = earProviderId,
-                    eyeProviderId = ModalityToggle.providerId(eyeEnabled),
-                    handProviderId = ModalityToggle.providerId(handEnabled),
-                    mouthProviderId = mouthProviderId,
                     updatedAt = System.currentTimeMillis(),
-                    aiOverrideEnabled = false,
-                    aiTemperature = savedTemp,
-                    aiThinkingMode = savedThinking,
-                    aiFileParsingOverride = -1,
                 )
             }
             val saved = withContext(Dispatchers.IO) {

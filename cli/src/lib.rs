@@ -78,6 +78,8 @@ pub mod provider_capabilities;
 pub mod qqbot;
 /// 二维码 SVG 与终端渲染（QQ / 微信扫码登录共用）。
 pub mod qr;
+/// 手机端局域网中转站：透明转发大模型、ASR、TTS 与余额查询。
+pub mod relay;
 /// 结构化回复解析：ChatReply JSON 协议（正文 / 图片 / 文件 / 指令）。
 pub mod reply;
 /// CompanionService：配置、存储、实例表、并发与事件广播的统一入口。

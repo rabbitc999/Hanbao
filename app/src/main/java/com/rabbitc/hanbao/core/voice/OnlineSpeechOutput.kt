@@ -2,6 +2,7 @@ package com.rabbitc.hanbao.core.voice
 
 import android.content.Context
 import android.media.MediaPlayer
+import com.rabbitc.hanbao.core.data.TtsProtocol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -35,8 +36,8 @@ class OnlineSpeechOutput(
 ) : SpeechOutput {
 
     private val appContext = context.applicationContext
-    private val extension = TtsProtocolCodec.audioExtension(config)
-    private val audioFile = File(appContext.cacheDir, "companion_online_tts.$extension")
+    private var extension = TtsProtocolCodec.audioExtension(config)
+    private var audioFile = File(appContext.cacheDir, "companion_online_tts.$extension")
     private val mainScope = MainScope()
     private val doneOnce = AtomicBoolean(true)
 
@@ -85,12 +86,23 @@ class OnlineSpeechOutput(
                             TtsProtocolCodec.describeHttpError(response.code),
                         )
                     }
+                    // 局域网中转站按上游协议可能返回 MP3（MiniMax / ElevenLabs），
+                    // 按 Content-Type 修正缓存后缀与播放路径，不让 .wav 缓存名骗过解码器。
+                    val declaredType = response.header("Content-Type").orEmpty()
+                    if (declaredType.contains("mpeg", ignoreCase = true) ||
+                        declaredType.contains("mp3", ignoreCase = true)
+                    ) {
+                        extension = "mp3"
+                        audioFile = File(appContext.cacheDir, "companion_online_tts.$extension")
+                    }
                     val bytes = response.body?.bytes() ?: ByteArray(0)
                     val declared = response.body?.contentLength() ?: -1L
                     if (declared >= 0 && declared != bytes.size.toLong()) {
                         throw TtsProtocolCodec.TtsFailure("语音合成中途断开，请重试")
                     }
-                    TtsProtocolCodec.extractAudio(config.endpoint.protocol, bytes).getOrThrow()
+                    val effectiveProtocol =
+                        if (extension == "mp3") TtsProtocol.ELEVENLABS_TTS else config.endpoint.protocol
+                    TtsProtocolCodec.extractAudio(effectiveProtocol, bytes).getOrThrow()
                 }
             }.fold(
                 onSuccess = { audio ->

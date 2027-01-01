@@ -137,12 +137,12 @@ fn internal(e: impl std::fmt::Display) -> Response {
 // ---- Host / Origin 安全校验（支持管理 API 与 OpenAI 端口各自绑定） ----
 
 /// 判断绑定地址是否为回环（回环绑定时拒绝非回环 Host，防 DNS rebinding）。
-fn is_loopback_bind(bind: &str) -> bool {
+pub(crate) fn is_loopback_bind(bind: &str) -> bool {
     matches!(bind.trim(), "127.0.0.1" | "localhost" | "::1")
 }
 
 /// 校验 Host 头：回环绑定只允许回环 Host；局域网绑定允许任意 Host。
-fn host_allowed(host: &str, bind: &str) -> bool {
+pub(crate) fn host_allowed(host: &str, bind: &str) -> bool {
     let hostname = host
         .rsplit_once(':')
         .map(|(h, _)| h)
@@ -168,8 +168,8 @@ fn effective_bind<'a>(req: &'a Request, st: &'a AppState) -> &'a str {
 }
 
 /// 校验 `Origin` 是否在 CORS 白名单内；未配置时只允许本机前端来源。
-fn origin_allowed(origin: &str, st: &AppState) -> bool {
-    let list = &st.cfg.cors_origins;
+pub(crate) fn origin_allowed(origin: &str, cors_origins: &[String]) -> bool {
+    let list = cors_origins;
     if list.is_empty() {
         return origin.starts_with("http://localhost")
             || origin.starts_with("http://127.0.0.1")
@@ -180,7 +180,7 @@ fn origin_allowed(origin: &str, st: &AppState) -> bool {
 }
 
 /// 取 Origin 的 `host[:port]` 部分（小写，用于与 Host 头做同源比较）。
-fn origin_authority(origin: &str) -> Option<String> {
+pub(crate) fn origin_authority(origin: &str) -> Option<String> {
     let rest = origin
         .strip_prefix("http://")
         .or_else(|| origin.strip_prefix("https://"))?;
@@ -226,7 +226,7 @@ async fn guard(State(st): State<AppState>, req: Request, next: Next) -> Response
                     .unwrap_or(false)
             })
             .unwrap_or(false);
-        if !origin_allowed(o, &st) && !same_origin {
+        if !origin_allowed(o, &st.cfg.cors_origins) && !same_origin {
             return err(
                 StatusCode::FORBIDDEN,
                 "ORIGIN_FORBIDDEN",
@@ -427,6 +427,7 @@ pub async fn serve(
     qq: Option<Arc<QqHandle>>,
     weixin: Option<Arc<WxHandle>>,
     config_path: PathBuf,
+    full_cfg: crate::config::Config,
 ) -> Result<()> {
     // 两个端口必须互斥：同一端口既开管理台又开纯 OpenAI 端点会让鉴权与路由口径混乱。
     if openai.enabled && openai.port == cfg.port {
@@ -476,6 +477,11 @@ pub async fn serve(
             }
         });
         eprintln!("[openai] listening on http://{oa_local}/chat/completions");
+    }
+    // ---- 手机端中转站：独立端口，透明转发大模型 / ASR / TTS / 余额 ----
+    // 启动失败只告警不阻断管理台与机器人通道；[relay].enabled = false 时直接跳过。
+    if let Err(e) = crate::relay::spawn(&full_cfg, state.token.clone()).await {
+        eprintln!("[relay] 中转站未启动（继续提供本地 API）：{e:#}");
     }
     // ---- Windows 系统托盘：后台服务无终端窗口，点击图标直达管理台 ----
     // 托盘初始化失败只告警不阻断服务；退出回调发 oneshot 信号触发 axum 优雅关闭。

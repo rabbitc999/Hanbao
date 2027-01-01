@@ -430,7 +430,7 @@ local ok, env = pcall(json.decode, raw)
 | `moduleDependencies` | `[]` | 跨插件模块白名单 `[{plugin, modules:["modules/x.lua"]}]` |
 | `permissions` | `[]` | 见 §5 |
 | `settings` | `[]` | 设置项，支持 `section`、`group` 两级分组；单项可标 `roleScoped = true` 归属角色级提示词增强页 |
-| `promptEnhancement` | `false` | 是否作为角色级提示词增强插件出现在角色设置页；只有声明 true 且有 `roleScoped` 项的插件受角色开关门控 |
+| `promptEnhancement` | `false` | 是否作为角色级提示词增强插件出现在角色提示词增强页；只有声明 true 且有 `roleScoped` 项的插件受角色开关门控 |
 | `skill`、`readme` | `[]`、`README.md` | 技能文档组（Markdown 文件名列表，兼容单字符串）：`SKILL.md` 为共享说明，`SKILL.<工具名>.md` 为工具专属说明按需加载；`readme` 为详情页介绍页 |
 | `entry` | `main.lua` | 入口脚本（`.lua` 或 `.luac`） |
 | `webview` | 无 | HTML 画布声明 `[webview] entry = "web/index.html"`（需 `ui:webview` 权限，单文件内联，替代旧 SVG 画布协议） |
