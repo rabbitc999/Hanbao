@@ -83,7 +83,7 @@ speech_synthesis = false
 
 # ---- 附加插件仓库（可选，默认全部注释）----
 # 构建 APK 时按这里的 GitHub Release 链接拉取插件 zip 并打进 assets/plugins/，
-# 让主仓保持精简，同时能按需打出带理科人设或出行服务的包。
+# 让主仓保持内置插件不变，同时能按需打出带独立插件仓库内容的包。
 # 也支持只写 repo = "owner/repo" 取最新 Release 的 zip，或用 tag 锁定版本；
 # 真实发布包建议填 sha256 校验完整性。配置也可写进被 .gitignore 排除的 build.local.toml。
 # 取消下面任意一条注释即可启用（build.sh 与 build.ps1 都会自动生效）：
@@ -92,3 +92,12 @@ speech_synthesis = false
 #
 # [[build.plugin_repos]]
 # url = "https://github.com/rabbitc999/TravelHanbaoPlugins/releases/download/v2.1.0/TravelHanbaoPlugins-2.1.0.zip"
+#
+# [[build.plugin_repos]]
+# url = "https://github.com/rabbitc999/ChineseChessHanbaoPlugins/releases/download/v1.2.0/ChineseChessHanbaoPlugins-1.2.0.zip"
+#
+# [[build.plugin_repos]]
+# url = "https://github.com/rabbitc999/WeiqiHanbaoPlugins/releases/download/v1.0.0/WeiqiHanbaoPlugins-1.0.0.zip"
+#
+# [[build.plugin_repos]]
+# url = "https://github.com/rabbitc999/RpsHanbaoPlugins/releases/download/v2.1.0/RpsHanbaoPlugins-2.1.0.zip"

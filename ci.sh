@@ -6,7 +6,7 @@
 #   sh ci.sh --online      允许联网拉依赖（CI 或首次运行用）
 #   sh ci.sh --help
 #
-# 执行与 GitHub Actions 相同的 9 项检查（tools/ci_gate.py），任何一项失败都以非零码退出。
+# 执行与 GitHub Actions 相同的 8 项检查（tools/ci_gate.py），任何一项失败都以非零码退出。
 
 set -eu
 

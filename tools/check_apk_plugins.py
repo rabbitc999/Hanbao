@@ -100,8 +100,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="校验 APK 内插件资产是否为完整 release 形态")
     parser.add_argument("apk", type=Path, help="待校验的 APK 路径")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--all-plugin", action="store_true", help="全插件包口径（9 个插件）")
-    group.add_argument("--slim", action="store_true", help="精简包口径（8 个插件）")
+    group.add_argument("--all-plugin", action="store_true", help="全部内置插件口径（兼容旧参数）")
+    group.add_argument("--slim", action="store_true", help="精简包口径（兼容旧参数，当前与全量一致）")
     args = parser.parse_args()
     errors = check(args.apk, all_plugin=not args.slim)
     if errors:
@@ -109,7 +109,7 @@ def main() -> int:
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
         return 1
-    scope = "精简包" if args.slim else "全插件包"
+    scope = "精简包口径（当前与全量一致）" if args.slim else "全部内置插件"
     print(f"[check_apk_plugins] 通过：{args.apk.name}（{scope}，release 形态）")
     return 0
 

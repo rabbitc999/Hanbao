@@ -54,8 +54,8 @@ VARIANTS = (
         "suffix": "-all-plugin",
     },
 )
-# 先构建全插件包再构建精简包：最后一次 build_plugins 落在工作区的 assets 是精简包口径，
-# 避免发版后有人直接跑 Gradle 误打成全插件包。
+# 先构建完整包再构建主包：两个口径插件内容一致（全部内置插件），最后一次 build_plugins
+# 落在工作区的 assets 也是全量资产，发版后直接跑 Gradle 不会漏插件。
 BUILD_ORDER = (VARIANTS[1], VARIANTS[0])
 
 

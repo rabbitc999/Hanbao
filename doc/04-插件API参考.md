@@ -13,7 +13,7 @@
 
 ## 0. 三分钟最小插件
 
-一个目录 + 两个文件即可加载。内置插件源码放在项目根 `plugins/<id>/`，改完跑 `python tools/build_plugins.py debug|release` 同步到 `app/src/main/assets/plugins/`（构建产物；默认精简包含 8 个内置插件，加 `--all-plugin` 额外带上 language-boost）；用户插件打包成 zip 后，在插件页点右上角导入，填 zip 直链自动下载安装，或选本地文件，重启 App 后在插件列表打开它。
+一个目录 + 两个文件即可加载。内置插件源码放在项目根 `plugins/<id>/`，改完跑 `python tools/build_plugins.py debug|release` 同步到 `app/src/main/assets/plugins/`（构建产物；主仓内置插件全量打包，含 language-boost，`--all-plugin` 仅为兼容旧命令保留）；用户插件打包成 zip 后，在插件页点右上角导入，填 zip 直链自动下载安装，或选本地文件，重启 App 后在插件列表打开它。
 
 ```text
 my-plugin/

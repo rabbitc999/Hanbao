@@ -426,7 +426,7 @@ def check_lua_host_tests(java_home: Path, online: bool) -> None:
 
 
 def check_plugin_tests(java_home: Path, online: bool) -> None:
-    """Lua 插件技术栈测试：工具库、内置插件冒烟、棋类与纪念日 / RPS。"""
+    """Lua 插件技术栈测试：内置插件冒烟、五子棋与纪念日。"""
     step("Lua 插件测试（tools/test_lua_stack.py plugins）")
     ensure_bin("lua54", online)
     env = cargo_env()
