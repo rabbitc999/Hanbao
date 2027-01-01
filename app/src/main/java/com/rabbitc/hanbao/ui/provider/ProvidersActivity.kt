@@ -20,6 +20,8 @@ import com.rabbitc.hanbao.core.NativeFeatures
 import com.rabbitc.hanbao.core.ai.AiException
 import com.rabbitc.hanbao.core.data.ProviderCatalog
 import com.rabbitc.hanbao.core.data.db.AiProviderEntity
+import com.rabbitc.hanbao.core.local.EmbeddedModelInstaller
+import com.rabbitc.hanbao.core.local.EmbeddedModels
 import com.rabbitc.hanbao.core.local.LocalLlmProtocol
 import com.rabbitc.hanbao.core.local.LocalModelCatalog
 import com.rabbitc.hanbao.core.theme.ThemeStyle
@@ -95,6 +97,7 @@ class ProvidersActivity : AppCompatActivity() {
 
         binding.list.layoutManager = LinearLayoutManager(this)
         binding.list.adapter = adapter
+        adapter.lockedIds = EmbeddedModels.lockedProviderIds(this)
         binding.btnAdd.setOnClickListener { openEditor(null) }
         //伙伴能力是设置页的下一层，返回就是关掉这一页
         binding.btnBack.setOnClickListener { finish() }
@@ -133,6 +136,14 @@ class ProvidersActivity : AppCompatActivity() {
                     KokoroDownloader.state.collect { renderLocalTts(it) }
                 }
                 launch {
+                    EmbeddedModelInstaller.installed.collect { installed ->
+                        if (installed) {
+                            SenseVoiceDownloader.refresh(this@ProvidersActivity)
+                            KokoroDownloader.refresh(this@ProvidersActivity)
+                        }
+                    }
+                }
+                launch {
                     vm.providers.collect { list ->
                         // 配置改了（换 Key / 换地址 / 换模型）就让旧余额失效，重新查
                         list.filter { p ->
@@ -145,6 +156,7 @@ class ProvidersActivity : AppCompatActivity() {
                         } else {
                             list.filter { it.protocol != LocalLlmProtocol.PROTOCOL }
                         }
+                        adapter.lockedIds = EmbeddedModels.lockedProviderIds(this@ProvidersActivity)
                         adapter.submitList(visible)
                         binding.emptyHint.isVisible = visible.isEmpty()
                         publishBalances()
@@ -244,6 +256,7 @@ class ProvidersActivity : AppCompatActivity() {
      * @param item 条目
      */
     private fun confirmDelete(item: AiProviderEntity) {
+        if (EmbeddedModels.isLockedProvider(this, item.id)) return
         MaterialAlertDialogBuilder(this, R.style.Theme_Companion_Dialog)
             .setTitle("删除${item.name}？")
             .setMessage("该服务的 API Key 会一并从系统安全存储中清除。")
@@ -263,6 +276,8 @@ class ProvidersActivity : AppCompatActivity() {
      * @param state 下载器当前状态
      */
     private fun renderLocalAsr(state: LocalAsrState) {
+        val locked = EmbeddedModels.isLocked(this, "sensevoice")
+        binding.localAsrAction.isVisible = !locked
         when (state) {
             is LocalAsrState.NotDownloaded -> {
                 binding.localAsrBadge.setText(R.string.local_badge_not_downloaded)
@@ -281,7 +296,7 @@ class ProvidersActivity : AppCompatActivity() {
             }
 
             is LocalAsrState.Ready -> {
-                binding.localAsrBadge.setText(R.string.local_badge_ready)
+                binding.localAsrBadge.setText(if (locked) R.string.local_badge_builtin else R.string.local_badge_ready)
                 binding.localAsrDesc.setText(R.string.local_asr_desc)
                 binding.localAsrProgress.isVisible = false
                 binding.localAsrAction.setText(R.string.local_action_delete)
@@ -317,6 +332,8 @@ class ProvidersActivity : AppCompatActivity() {
      * @param state 下载器当前状态
      */
     private fun renderLocalTts(state: LocalTtsState) {
+        val locked = EmbeddedModels.isLocked(this, "kokoro")
+        binding.localTtsAction.isVisible = !locked
         when (state) {
             is LocalTtsState.NotDownloaded -> {
                 binding.localTtsBadge.setText(R.string.local_badge_not_downloaded)
@@ -335,7 +352,7 @@ class ProvidersActivity : AppCompatActivity() {
             }
 
             is LocalTtsState.Ready -> {
-                binding.localTtsBadge.setText(R.string.local_badge_ready)
+                binding.localTtsBadge.setText(if (locked) R.string.local_badge_builtin else R.string.local_badge_ready)
                 binding.localTtsDesc.setText(R.string.local_tts_desc)
                 binding.localTtsProgress.isVisible = false
                 binding.localTtsAction.setText(R.string.local_action_delete)
@@ -401,7 +418,13 @@ class ProvidersActivity : AppCompatActivity() {
             startActivity(LocalModelsActivity.intent(this))
             return
         }
-        startActivity(ProviderEditActivity.intent(this, existing?.id ?: 0L))
+        startActivity(
+            ProviderEditActivity.intent(
+                this,
+                existing?.id ?: 0L,
+                capabilitiesOnly = existing != null && EmbeddedModels.isLockedProvider(this, existing.id),
+            ),
+        )
     }
 
     /**

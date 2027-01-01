@@ -327,19 +327,22 @@ class CompanionAiSettingsActivity : AppCompatActivity() {
      */
     private fun buildModalityChips() {
         val hasOnnx = NativeFeatures.hasOnnx()
-        val noneLabel = if (hasOnnx) "系统" else "不使用"
+        // 耳朵的 -1 是不指定在线识别、优先用已下载的本地 SenseVoice，所以标本地；
+        // 嘴巴的 -1 是 Android 系统默认合成，仍标系统，两者不能共用同一个文案。
+        val earNoneLabel = if (hasOnnx) "本地" else "不使用"
+        val mouthNoneLabel = if (hasOnnx) "系统" else "不使用"
         buildModalityChipGroup(
             group = binding.earProviderGroup,
             current = earProviderId,
             capable = { it.supportsSpeechRecognition },
-            noneLabel = noneLabel,
+            noneLabel = earNoneLabel,
             noneFirst = true,
         ) { earProviderId = it }
         buildModalityChipGroup(
             group = binding.mouthProviderGroup,
             current = mouthProviderId,
             capable = { it.supportsSpeechSynthesis },
-            noneLabel = noneLabel,
+            noneLabel = mouthNoneLabel,
             noneFirst = true,
             includeLocal = hasOnnx,
         ) {

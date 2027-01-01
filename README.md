@@ -39,6 +39,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 正式版用 `keystore/hanbao-release.jks` 签名，密码写在仓库根的 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`，和 keystore 一起被 `.gitignore` 排除、不入库）；缺少 keystore 或密码时 release 构建会直接失败，不再回落到 Android Debug 证书。
 
+自包含构建可用根目录 `build-config.toml` 声明嵌入的本机大模型、SenseVoice / Kokoro 语音模型与预置伙伴能力，并用 `[build.native]` 选择 ONNX / LLM 两套 so；构建期写入明文 API Key 会产生敏感包，最好不要分发。具体口径见 [项目口径说明](doc/08-项目口径说明.md)。
+
 发布 tag（如 `v1.0.0`）与 GitHub Release 只对应 APK 的三段式 `versionName`，每次发行分两类资产：精简包 `Hanbao-<版本>.apk` 与全插件包 `Hanbao-<版本>-all-plugin.apk`（两者差异见 [项目口径说明](doc/08-项目口径说明.md)）。`versionCode` 与版本号字符串解耦，无论版本怎么变化都保持单调不减（只增或不变），确保侧载覆盖安装始终能识别为升级。`cli/` 下的 Rust 命令行与本机服务不单独发布版本，也不进 Release 资产；它由 git 发布同步更新，拉取最新代码后运行 `python tools/build_cli.py --release`（或 `build.sh`、`build.ps1`）自行构建即可。
 
 ## 文档
@@ -61,7 +63,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" ./gradlew :app:testDebug
 python tools/test_lua_stack.py plugins          # Lua 插件冒烟（lua54 解释器），无需模拟器
 ```
 
-单测 App 866 项、CLI 298 项，0 失败、0 跳过。
+单测 App 870 项、CLI 298 项，0 失败、0 跳过。
 
 ## 数据与隐私
 

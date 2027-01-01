@@ -110,3 +110,10 @@ android-llm/build-*/
 # Windows 下 cargo 临时目录（TMP/TEMP 指到工作区）
 .cargo-tmp/
 
+# ================= 构建期嵌入的本机模型（build-config.toml）=================
+# 权重几百 MB，只由 tools/build_embedded_models.py 按本机路径生成，不入库；
+# TOML 只保存路径与校验锚点，运行时清单随 APK 一起打进去。
+# build.local.toml 可放构建期明文 API Key，绝不入库。
+app/src/main/assets/embedded_models/
+build.local.toml
+

@@ -1,0 +1,82 @@
+# 构建期嵌入配置。
+#
+# 这里声明本机模型文件与预置伙伴能力，普通构建默认关闭，不会把几百 MB 的权重
+# 或任何密钥打进 APK。需要自包含安装包时把 enabled 设为 true 并备齐文件。
+#
+# 路径口径：source / source_dir 可以是绝对路径，也可以相对 HANBAO_EMBED_ROOT
+# 环境变量（未设置时相对仓库根）。target / target_dir 相对应用 filesDir，
+# 必须与 LocalModelCatalog、SenseVoiceModel、KokoroModel 的目录约定一致。
+#
+# 每个启用的 [[embed.models]] 与 [[embed.providers]] 都会写成 APK 内的只读清单：
+# 应用安装后保存配置并锁定，均不可在应用内删除；预置伙伴能力除能力开关外不可编辑。
+
+[build]
+# 是否把下面声明的模型文件与预置伙伴能力打包进 APK。
+enabled = false
+
+# 可选默认本机大模型 id，必须是下面某条 kind = "llm" 的 id。
+# 仅当用户当前还没有默认伙伴能力时才自动启用；已有默认则保留用户选择，
+# 但这条嵌入配置仍会保存且不可删除。
+default_model = "qwen35-0.8b"
+
+# ---- 构建期原生库选择（预留）----
+# 端侧模型部署时可按目标设备挑要打进 APK 的 .so：
+# include_llm 控制 libhanbao_llm.so 与 llama.cpp / ggml 系列；
+# include_onnx 控制 sherpa-onnx / onnxruntime 系列，关闭它也会一并关闭 llm。
+# 与命令行 -PexcludeLlm=true / -PexcludeOnnx=true 取并集，任一处关闭即剔除。
+[build.native]
+include_llm = true
+include_onnx = true
+
+# ---- 本机大模型 ----
+# id 用 LocalModelCatalog.SPECS 里的档位 id；title 仅作展示。
+# bytes 与 sha256 是构建期校验锚点，可省略但建议保留，避免拷错权重。
+[[embed.models]]
+id = "qwen35-0.8b"
+kind = "llm"
+title = "Qwen3.5-0.8B"
+source = "qwen35-0.8b/Qwen3.5-0.8B-Q4_K_M.gguf"
+target = "local_llm/qwen35-0.8b/Qwen3.5-0.8B-Q4_K_M.gguf"
+bytes = 532517120
+sha256 = "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517"
+
+# ---- 本地语音识别 ----
+# id 固定 sensevoice，target_dir 固定 sensevoice；目录下文件按相对路径原样释放。
+# [[embed.models]]
+# id = "sensevoice"
+# kind = "asr"
+# source_dir = "sense-voice"
+# target_dir = "sensevoice"
+
+# ---- 本地语音合成 ----
+# id 固定 kokoro，target_dir 固定 kokoro；包含权重、音色、词表与 dict/ 下的词典。
+# [[embed.models]]
+# id = "kokoro"
+# kind = "tts"
+# source_dir = "kokoro"
+# target_dir = "kokoro"
+
+# ---- 构建期预置伙伴能力（敏感功能）----
+# 可以在 api_key 直接写明文，但构建后密钥会随清单打进 APK，任何拿到包的人都能解出，
+# 因此含真实密钥的包最好不要分发使用。
+# 推荐把真实密钥写进被 .gitignore 排除的 build.local.toml（按同 id 覆盖 api_key），
+# 或用环境变量 HANBAO_EMBED_API_KEY / HANBAO_EMBED_API_KEY_<ID> 注入，避免写进 Git。
+# 预置服务在应用内不可编辑、不可删除，仅允许调整下方能力开关。
+# DeepSeek 线上 /models 声明的 max_output_tokens 为 393216（约 393.0k）。
+[[embed.providers]]
+id = "embedded-deepseek"
+name = "DeepSeek"
+protocol = "OPENAI_COMPATIBLE"
+baseUrl = "https://api.deepseek.com/v1"
+model = "deepseek-chat"
+api_key = ""
+max_output_tokens = 393216
+is_default = true
+allow_empty_key = false
+
+[embed.providers.capabilities]
+vision = false
+web_search = false
+file_parsing = false
+speech_recognition = false
+speech_synthesis = false

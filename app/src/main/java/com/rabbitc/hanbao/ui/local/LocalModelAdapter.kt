@@ -51,6 +51,14 @@ class LocalModelAdapter(
             notifyItemRangeChanged(0, itemCount)
         }
 
+    /** 构建期嵌入的档位 id；内置项隐藏下载与删除按钮，也不能覆盖。 */
+    var lockedIds: Set<String> = emptySet()
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyItemRangeChanged(0, itemCount)
+        }
+
     /** 整机内存（MB），用来给每个档位打适配标签。 */
     var ramMb: Int = 0
         set(value) {
@@ -72,6 +80,7 @@ class LocalModelAdapter(
             val ctx = b.root.context
             val ready = spec.id in readyIds
             val active = spec.id == activeId
+            val locked = spec.id in lockedIds
             val downloading = (state as? LocalModelState.Downloading)?.takeIf { it.modelId == spec.id }
             val failed = (state as? LocalModelState.Failed)?.takeIf { it.modelId == spec.id }
 
@@ -104,9 +113,13 @@ class LocalModelAdapter(
                 b.status.isVisible = true
                 b.progress.isVisible = false
             } else if (ready) {
-                b.status.text = ctx.getString(
-                    if (active) R.string.local_llm_status_in_use else R.string.local_llm_status_ready,
-                )
+                b.status.text = if (locked) {
+                    ctx.getString(R.string.local_llm_status_builtin)
+                } else {
+                    ctx.getString(
+                        if (active) R.string.local_llm_status_in_use else R.string.local_llm_status_ready,
+                    )
+                }
                 b.status.isVisible = true
                 b.progress.isVisible = false
             } else {
@@ -116,7 +129,7 @@ class LocalModelAdapter(
             }
 
             // ---- 操作按钮 ----
-            b.btnAction.isVisible = !ready
+            b.btnAction.isVisible = !ready && !locked
             if (downloading != null) {
                 b.btnAction.text = ctx.getString(R.string.local_action_cancel)
             } else if (failed != null) {
@@ -135,7 +148,7 @@ class LocalModelAdapter(
             b.btnUse.isEnabled = !active
             b.btnUse.setOnClickListener { onUse(spec) }
 
-            b.btnDelete.isVisible = ready
+            b.btnDelete.isVisible = ready && !locked
             b.btnDelete.text = ctx.getString(R.string.local_action_delete)
             b.btnDelete.setOnClickListener { onDelete(spec) }
         }

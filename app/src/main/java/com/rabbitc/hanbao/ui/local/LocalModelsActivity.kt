@@ -15,6 +15,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.rabbitc.hanbao.R
 import com.rabbitc.hanbao.core.data.db.AppDatabase
+import com.rabbitc.hanbao.core.local.EmbeddedModelInstaller
+import com.rabbitc.hanbao.core.local.EmbeddedModels
 import com.rabbitc.hanbao.core.local.LocalLlmRuntime
 import com.rabbitc.hanbao.core.local.LocalModelActivation
 import com.rabbitc.hanbao.core.local.LocalModelCatalog
@@ -85,10 +87,20 @@ class LocalModelsActivity : AppCompatActivity() {
         binding.list.layoutManager = LinearLayoutManager(this)
         binding.list.adapter = adapter
         adapter.ramMb = ramMb
-        adapter.submitList(LocalModelCatalog.SPECS)
+        adapter.submitList(EmbeddedModels.catalogSpecs(this))
+        adapter.lockedIds = EmbeddedModels.manifest(this).models
+            .filter { it.kind == "llm" }
+            .map { it.id }
+            .toSet()
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    // 嵌入文件在启动时后台释放，释放完刷新就绪集合与内置标记
+                    EmbeddedModelInstaller.installed.collect { installed ->
+                        if (installed) refreshFiles()
+                    }
+                }
                 launch {
                     LocalModelDownloader.refresh()
                     LocalModelDownloader.state.collect { state ->
@@ -111,7 +123,7 @@ class LocalModelsActivity : AppCompatActivity() {
     // ---- 文件与启用状态 ----
     /** 按磁盘文件刷新已下载就绪的档位集合。 */
     private fun refreshFiles() {
-        val ids = LocalModelCatalog.SPECS
+        val ids = EmbeddedModels.catalogSpecs(this)
             .filter { LocalModelCatalog.isReady(this, it) }
             .map { it.id }
             .toSet()
@@ -176,6 +188,7 @@ class LocalModelsActivity : AppCompatActivity() {
     // ---- 操作：删除 ----
     /** 删除前二次确认；当前启用中的档位用更重的提示文案。 */
     private fun confirmDelete(spec: LocalModelSpec) {
+        if (EmbeddedModels.isLocked(this, spec.id)) return
         val inUse = spec.id == activeId
         MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.local_llm_delete_title, spec.title))

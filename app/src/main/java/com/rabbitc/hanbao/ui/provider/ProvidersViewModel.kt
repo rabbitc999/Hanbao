@@ -196,6 +196,26 @@ class ProvidersViewModel(private val db: AppDatabase) : ViewModel() {
         }
     }
 
+    /** 仅更新构建期预置服务的五项能力开关，其余字段（含名称、地址、模型、密钥）保持原样。 */
+    suspend fun saveCapabilities(
+        provider: AiProviderEntity,
+        vision: Boolean,
+        webSearch: Boolean,
+        fileParsing: Boolean,
+        speechRecognition: Boolean,
+        speechSynthesis: Boolean,
+    ) {
+        db.aiProviderDao().upsert(
+            provider.copy(
+                supportsVision = vision,
+                supportsWebSearch = webSearch,
+                supportsFileParsing = fileParsing,
+                supportsSpeechRecognition = speechRecognition,
+                supportsSpeechSynthesis = speechSynthesis,
+            ),
+        )
+    }
+
     /**
      * 设置Default。
      *

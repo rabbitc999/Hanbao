@@ -8,6 +8,7 @@ import com.rabbitc.hanbao.core.ai.LowBalanceWatcher
 import com.rabbitc.hanbao.core.data.ConversationConsolidator
 import com.rabbitc.hanbao.core.data.LegacyLocalModelCleanup
 import com.rabbitc.hanbao.core.data.db.AppDatabase
+import com.rabbitc.hanbao.core.local.EmbeddedModelInstaller
 import com.rabbitc.hanbao.core.location.LocationRepository
 import com.rabbitc.hanbao.core.plugin.PluginManager
 import com.rabbitc.hanbao.core.security.AndroidApiKeyVault
@@ -151,6 +152,10 @@ class CompanionApp : Application() {
             // 清掉无效的本机模型服务与模型文件，幂等可重复跑
             LegacyLocalModelCleanup.purgeProviders(db)
             LegacyLocalModelCleanup.purgeModelFiles(filesDir)
+            // 构建期嵌入的模型与预置伙伴能力：先释放文件，再落库并按需激活默认。
+            // 已有默认伙伴能力时只保存锁定配置，不覆盖用户选择。
+            EmbeddedModelInstaller.ensureInstalled(this@CompanionApp)
+            EmbeddedModelInstaller.activateDefaults(this@CompanionApp, db)
             ConversationConsolidator.merge(db)
             // 连发气泡的拆分只执行一次，完成后不再扫描
         }

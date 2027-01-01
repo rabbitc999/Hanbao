@@ -14,12 +14,23 @@ val keystoreProps = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
-// ---- 原生库裁剪口径（build.sh 的 --no-llm / --no-onnx） ----
+// ---- 原生库裁剪口径（build-config.toml 的 [build.native] 与 build.sh 的 --no-llm / --no-onnx） ----
+// build-config.toml 中 [build.native] 的 include_llm / include_onnx 默认都为 true，
+// 供端侧模型部署时按包挑选 so；任一处设为 false 就剔除对应原生库。
 // -PexcludeLlm=true 不带本机大模型（libhanbao_llm.so 与 llama.cpp 系列 .so）；
 // -PexcludeOnnx=true 不带 onnx 语音（sherpa-onnx / onnxruntime 的 .so），且同时排除 llm。
 // 只从 APK 打包里剔除原生库，代码照编，运行时由 NativeFeatures 探测后隐藏卡片并降级。
-val excludeOnnx = (project.findProperty("excludeOnnx") as String?).toBoolean()
-val excludeLlm = excludeOnnx || (project.findProperty("excludeLlm") as String?).toBoolean()
+fun nativeIncluded(key: String): Boolean {
+    val text = rootProject.file("build-config.toml").readText()
+    val section = text.substringAfter("[build.native]", "")
+    val line = section.lineSequence().firstOrNull { it.trim().startsWith("$key =") } ?: return true
+    return line.substringAfter("=", "").substringBefore("#").trim()
+        .toBooleanStrictOrNull() ?: true
+}
+val configExcludeOnnx = !nativeIncluded("include_onnx")
+val configExcludeLlm = !nativeIncluded("include_llm")
+val excludeOnnx = configExcludeOnnx || (project.findProperty("excludeOnnx") as String?).toBoolean()
+val excludeLlm = configExcludeLlm || excludeOnnx || (project.findProperty("excludeLlm") as String?).toBoolean()
 
 android {
     namespace = "com.rabbitc.hanbao"
@@ -107,6 +118,12 @@ android {
         }
     }
 
+    androidResources {
+        // 嵌入权重动辄几百 MB，且本身就是压缩格式；不让 aapt 再压一遍，
+        // 既省打包时间，也让运行时 AssetManager 直接 mmap 释放，避免大文件解压占内存。
+        noCompress += listOf("gguf", "onnx", "bin")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -152,9 +169,21 @@ val syncPrompts by tasks.registering(Sync::class) {
     into(layout.projectDirectory.dir("src/main/assets/prompts"))
 }
 
+// ---- 构建期嵌入模型 ----
+// 真相源在根目录 build-config.toml；默认关闭时脚本只清理旧产物，开启后把声明的
+// 本机大模型 / ASR / TTS 文件拷到 assets/embedded_models/ 并生成 manifest.json。
+// 权重目录已被 .gitignore 排除，避免几百 MB 的二进制进 Git。
+val syncEmbeddedModels by tasks.registering(Exec::class) {
+    workingDir = rootProject.projectDir
+    commandLine("python", "tools/build_embedded_models.py")
+    inputs.file(rootProject.file("build-config.toml"))
+    inputs.file(rootProject.file("tools/build_embedded_models.py"))
+    outputs.dir(layout.projectDirectory.dir("src/main/assets/embedded_models"))
+}
+
 // AGP 的 preBuild 是所有变体的前置任务；单元测试还有各自的前置构建任务，一并挂上。
 tasks.matching { it.name == "preBuild" || it.name.endsWith("UnitTestBuild") }.configureEach {
-    dependsOn(syncPrompts)
+    dependsOn(syncPrompts, syncEmbeddedModels)
 }
 
 ksp {

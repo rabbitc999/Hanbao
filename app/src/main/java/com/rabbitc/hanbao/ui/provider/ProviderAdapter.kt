@@ -22,6 +22,15 @@ class ProviderAdapter(
     private val onRecharge: (AiProviderEntity) -> Unit = {},
 ) : ListAdapter<AiProviderEntity, ProviderAdapter.VH>(DIFF) {
 
+    // ---- 构建期锁定项 ----
+    /** 构建期预置的伙伴能力 id；锁定项禁止删除，编辑入口只开放能力开关。 */
+    var lockedIds: Set<Long> = emptySet()
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyItemRangeChanged(0, itemCount)
+        }
+
     // ---- 余额与测试中的展示状态 ----
     /** 卡片上的余额文案；null = 还没查到。 */
     var balances: Map<Long, String> = emptyMap()
@@ -110,9 +119,12 @@ class ProviderAdapter(
             b.btnTest.text = if (testing) "测试中…" else "测试连接"
             b.btnTest.isEnabled = !testing
 
+            val locked = item.id in lockedIds
             // 本机模型行不显示编辑入口：页面顶部的本机大模型卡片已有管理模型按钮，这里不再重复
+            // 构建期预置项只开放能力开关，隐藏删除入口
             b.btnEdit.isVisible = !local
-            b.btnEdit.text = "编辑"
+            b.btnEdit.text = if (locked) "能力设置" else "编辑"
+            b.btnDelete.isVisible = !locked
             b.btnDefault.setOnClickListener { onDefault(item) }
             b.btnTest.setOnClickListener { onTest(item) }
             b.btnEdit.setOnClickListener { onEdit(item) }

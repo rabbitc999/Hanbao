@@ -9,6 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -39,6 +40,11 @@ class ProviderEditActivity : AppCompatActivity() {
     }
 
     private val providerId: Long by lazy { intent.getLongExtra(EXTRA_PROVIDER_ID, 0L) }
+
+    /** 构建期预置服务只允许改能力开关，其余字段一律禁用并禁止改写。 */
+    private val capabilitiesOnly: Boolean by lazy {
+        intent.getBooleanExtra(EXTRA_CAPABILITIES_ONLY, false)
+    }
     private var existing: AiProviderEntity? = null
     private var presetChips: List<Chip> = emptyList()
 
@@ -89,6 +95,7 @@ class ProviderEditActivity : AppCompatActivity() {
         vm.load(providerId) { loaded ->
             existing = loaded
             bindValues(loaded)
+            if (capabilitiesOnly) applyCapabilitiesOnlyMode()
         }
 
         // ---- 控件绑定 ----
@@ -111,6 +118,22 @@ class ProviderEditActivity : AppCompatActivity() {
                 autoSave.trigger()
             }
         }
+    }
+
+    /** 内置配置只读化：禁用名称、地址、模型、密钥、输出上限与预设芯片，只留五项能力开关。 */
+    private fun applyCapabilitiesOnlyMode() {
+        binding.title.text = "内置能力设置"
+        listOf(
+            binding.nameInput, binding.baseUrlInput, binding.modelInput, binding.apiKeyInput,
+        ).forEach { field ->
+            field.isEnabled = false
+            field.isFocusable = false
+            field.isFocusableInTouchMode = false
+        }
+        binding.tokensSlider.isEnabled = false
+        binding.btnModels.isEnabled = false
+        binding.btnModels.isVisible = false
+        presetChips.forEach { it.isEnabled = false }
     }
 
     /**
@@ -290,6 +313,37 @@ class ProviderEditActivity : AppCompatActivity() {
      * 自动保存数据到持久层：三项必填未齐时静默等待，不打断输入；不 finish。
      */
     private fun save() {
+        if (capabilitiesOnly) {
+            val base = existing ?: return
+            if (saving) {
+                saveAgain = true
+                return
+            }
+            saving = true
+            val vision = binding.visionCheck.isChecked
+            val webSearch = binding.webSearchCheck.isChecked
+            val fileParsing = binding.fileParsingCheck.isChecked
+            val speechRecognition = binding.speechRecognitionCheck.isChecked
+            val speechSynthesis = binding.speechSynthesisCheck.isChecked
+            lifecycleScope.launch {
+                vm.saveCapabilities(
+                    base, vision, webSearch, fileParsing, speechRecognition, speechSynthesis,
+                )
+                existing = base.copy(
+                    supportsVision = vision,
+                    supportsWebSearch = webSearch,
+                    supportsFileParsing = fileParsing,
+                    supportsSpeechRecognition = speechRecognition,
+                    supportsSpeechSynthesis = speechSynthesis,
+                )
+                saving = false
+                if (saveAgain) {
+                    saveAgain = false
+                    save()
+                }
+            }
+            return
+        }
         val name = binding.nameInput.text.toString().trim()
         val baseUrl = binding.baseUrlInput.text.toString().trim()
         val model = binding.modelInput.text.toString().trim()
@@ -334,6 +388,7 @@ class ProviderEditActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_PROVIDER_ID = "providerId"
+        private const val EXTRA_CAPABILITIES_ONLY = "capabilitiesOnly"
         /** 最大输出滑块区间：上限放到 400k，供长输出 / 思考模型用；步长与布局保持一致。 */
         private const val TOKENS_MIN = 256
         private const val TOKENS_MAX = 400000
@@ -356,7 +411,12 @@ class ProviderEditActivity : AppCompatActivity() {
          * @param providerId providerId
          * @return Intent 类型结果
          */
-        fun intent(context: Context, providerId: Long): Intent =
-            Intent(context, ProviderEditActivity::class.java).putExtra(EXTRA_PROVIDER_ID, providerId)
+        fun intent(
+            context: Context,
+            providerId: Long,
+            capabilitiesOnly: Boolean = false,
+        ): Intent = Intent(context, ProviderEditActivity::class.java)
+            .putExtra(EXTRA_PROVIDER_ID, providerId)
+            .putExtra(EXTRA_CAPABILITIES_ONLY, capabilitiesOnly)
     }
 }

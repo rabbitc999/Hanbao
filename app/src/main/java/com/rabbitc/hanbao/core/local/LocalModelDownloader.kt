@@ -84,6 +84,11 @@ object LocalModelDownloader {
     fun download(context: Context, spec: LocalModelSpec) {
         if (job?.isActive == true) return
         val app = context.applicationContext
+        if (EmbeddedModels.isLocked(app, spec.id)) {
+            // 嵌入档位不走网络下载；文件缺失时从 APK 重新释放。
+            EmbeddedModelInstaller.ensureInstalled(app)
+            return
+        }
         if (LocalModelCatalog.isReady(app, spec)) {
             if (_state.value !is LocalModelState.Downloading) _state.value = LocalModelState.Idle
             return
@@ -103,8 +108,9 @@ object LocalModelDownloader {
         if (_state.value is LocalModelState.Downloading) _state.value = LocalModelState.Idle
     }
 
-    /** 删除已下载的档位与残留的 .part；正在下载它时先取消。 */
+    /** 删除已下载的档位与残留的 .part；正在下载它时先取消；构建期嵌入的档位拒绝删除。 */
     fun delete(context: Context, spec: LocalModelSpec) {
+        if (EmbeddedModels.isLocked(context.applicationContext, spec.id)) return
         if (activeId == spec.id) cancel()
         LocalModelCatalog.delete(context.applicationContext, spec)
         if (_state.value is LocalModelState.Downloading) return

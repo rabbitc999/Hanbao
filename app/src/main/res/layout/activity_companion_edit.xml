@@ -223,7 +223,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="形象设置（待完成）"
+                        android:text="形象设置（待完成实现）"
                         android:textColor="@color/qq_text" />
 
                     <TextView

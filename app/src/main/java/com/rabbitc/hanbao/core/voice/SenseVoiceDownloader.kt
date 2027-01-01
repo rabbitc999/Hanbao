@@ -1,6 +1,8 @@
 package com.rabbitc.hanbao.core.voice
 
 import android.content.Context
+import com.rabbitc.hanbao.core.local.EmbeddedModelInstaller
+import com.rabbitc.hanbao.core.local.EmbeddedModels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +89,12 @@ object SenseVoiceDownloader {
     fun download(context: Context) {
         if (job?.isActive == true) return
         val app = context.applicationContext
+        if (EmbeddedModels.isLocked(app, "sensevoice")) {
+            // 嵌入语音包不走网络下载；文件缺失时从 APK 重新释放
+            EmbeddedModelInstaller.ensureInstalled(app)
+            refresh(app)
+            return
+        }
         if (SenseVoiceModel.isReady(app)) {
             _state.value = LocalAsrState.Ready
             return
@@ -106,6 +114,7 @@ object SenseVoiceDownloader {
 
     /** 删除已下载的模型与残留的 .part；进行中的下载会先取消。 */
     fun delete(context: Context) {
+        if (EmbeddedModels.isLocked(context.applicationContext, "sensevoice")) return
         session.incrementAndGet()
         downloader.cancel()
         job?.cancel()
