@@ -71,13 +71,6 @@
                 android:src="@drawable/ic_menu_lines" />
         </LinearLayout>
 
-        <!-- 标题栏底部分割线：1dp 浅灰细线，把标题栏和消息区隔开 -->
-        <View
-            android:id="@+id/headDivider"
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/qq_line" />
-
         <!-- ===== 消息区 ===== -->
         <FrameLayout
             android:id="@+id/chatArea"
