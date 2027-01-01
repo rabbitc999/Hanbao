@@ -136,7 +136,7 @@
 
                     <TextView
                         style="@style/QqFieldValue"
-                        android:text="Hanbao"
+                        android:text="HanbaoApp"
                         android:textColor="?attr/mcAccent" />
                 </LinearLayout>
 
