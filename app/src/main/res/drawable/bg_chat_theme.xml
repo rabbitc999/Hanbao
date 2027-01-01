@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 跟随主题的聊天背景：从与标题栏同色的主题浮层色渐变到页面底色，顶部和标题栏无缝衔接。 -->
+<!-- 跟随主题的聊天背景：直接用当前主题的页面底色，不写死色值，也不在标题栏下方形成色差。 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <gradient
         android:angle="270"
         android:endColor="?attr/mcPageBg"
-        android:startColor="?attr/mcHead" />
+        android:startColor="?attr/mcPageBg" />
 </shape>

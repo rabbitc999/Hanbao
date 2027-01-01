@@ -16,8 +16,7 @@ import java.io.FileOutputStream
  * 聊天背景（AGENTS.md §7.10）：浅灰背景、跟随主题、从相册选一张，共 3 种。
  *
  * 全局一个键，换一次所有会话都生效。跟随主题不是固定色值：`bg_chat_theme` 用
- * `?attr/mcHead` 渐变到 `?attr/mcPageBg`，顶部与标题栏同色不出现接缝，
- * 换主题配色后自动跟着变。
+ * `?attr/mcPageBg`，与标题栏下方页面底色一致，换主题配色后自动跟着变。
  *
  * 入口在系统设置主页聊天背景（见 SettingsActivity）、会话内的聊天设置页，
  * 以及配色样式页（ThemeStyleActivity，可直接在这页选）。
@@ -28,7 +27,7 @@ object ChatBackgrounds {
     /** 浅灰背景：固定中性浅灰，不跟主题。 */
     const val SHALLOW_INDEX = 0
 
-    /** 跟随主题：与标题栏同色的主题浮层色渐变到页面底色。 */
+    /** 跟随主题：直接用当前主题的页面底色。 */
     const val FOLLOW_THEME_INDEX = 1
 
     /** 从相册选一张：自定义图。 */
