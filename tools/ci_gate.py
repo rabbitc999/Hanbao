@@ -8,7 +8,7 @@
 1. 密钥与签名文件扫描：追踪文件里不能出现真实 `sk-...`，也不能混进 `.jks` / `.keystore`。
 2. 版本与文档一致：`versionName` 与 README / AGENTS / 开发指南一致，单测项数与旧仓库链接一致。
 3. 文案口径：注释与展示文案禁方括号引号、禁上游提交号、插件文档禁算法名。
-4. 提交信息规范：提交标题禁止出现中文冒号与英文冒号。
+4. 提交信息规范：提交标题禁止中文冒号与英文冒号，提交信息禁止直角引号。
 5. CLI 单测：`cargo test`（275 项）。
 6. Lua 引擎 JNI 冒烟：Windows 上编 host 库并跑 `android-lua/host-test/run.sh`（61 项）。
 7. 插件测试：公共工具库单测 + 9 个内置插件冒烟 + 棋类/RPS/地铁/位置天气。
@@ -325,15 +325,16 @@ def check_copy_rules() -> None:
 
 # ---------- 2.6 提交信息规范 ----------
 
-# 提交标题里中文冒号与英文冒号都禁止使用，标题直接写成一句自然中文。
+# 提交标题里中文冒号与英文冒号都禁止使用，整条提交信息里直角引号一律禁止。
 COMMIT_TITLE_COLON_RE = re.compile(r"[:：]")
+COMMIT_CORNER_QUOTE_RE = re.compile(r"[「」『』]")
 
 
 def check_commit_messages() -> None:
-    """拦截标题带冒号的提交，中文与英文冒号都算。"""
+    """拦截标题带冒号或信息里带直角引号的提交。"""
     step("提交信息规范")
     raw = subprocess.run(
-        ["git", "-C", str(ROOT), "log", "--format=%h%x09%s%x1e", "HEAD"],
+        ["git", "-C", str(ROOT), "log", "--format=%h%x09%B%x1e", "HEAD"],
         capture_output=True,
         check=True,
     ).stdout
@@ -343,15 +344,18 @@ def check_commit_messages() -> None:
     for item in commits:
         if len(item) != 2:
             continue
-        short_hash, subject = item
+        short_hash, message = item
+        subject = message.splitlines()[0].strip() if message.strip() else ""
         if COMMIT_TITLE_COLON_RE.search(subject):
+            violations.append(f"{short_hash} {subject}")
+        elif COMMIT_CORNER_QUOTE_RE.search(message):
             violations.append(f"{short_hash} {subject}")
     if violations:
         fail(
-            "提交标题禁止使用冒号，中文冒号与英文冒号都不行，改成一句自然中文：\n  - "
+            "提交标题禁止使用冒号且提交信息禁止直角引号，改成一句自然中文并去掉直角引号：\n  - "
             + "\n  - ".join(violations)
         )
-    print(f"检查 {len(commits)} 个提交，标题均不含冒号", flush=True)
+    print(f"检查 {len(commits)} 个提交，标题无冒号且信息无直角引号", flush=True)
 
 
 # ---------- 3~7 编译与测试 ----------
