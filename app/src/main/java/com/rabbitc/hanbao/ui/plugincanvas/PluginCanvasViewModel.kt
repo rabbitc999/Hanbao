@@ -11,7 +11,6 @@ import com.rabbitc.hanbao.core.data.db.ConversationEntity
 import com.rabbitc.hanbao.core.data.db.MessageEntity
 import com.rabbitc.hanbao.core.plugin.CanvasProtocol
 import com.rabbitc.hanbao.core.plugin.PluginManager
-import com.rabbitc.hanbao.core.tool.ToolCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +21,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.UUID
 
 /**
  * HTML 画布页的通用状态与逻辑（旧 SVG + tap 坐标 + panel.buttons/components 协议已退役）。
@@ -41,6 +39,7 @@ import java.util.UUID
  * @param companionId 角色 id
  * @param tool 工具名（插件 spec 里的 name）
  * @param startArgs 进页面时执行的开局参数 JSON
+ * @param pluginIdOverride 入口声明的插件 id；缺省时按工具名反查所属插件
  */
 class PluginCanvasViewModel(
     private val db: AppDatabase,
@@ -48,6 +47,7 @@ class PluginCanvasViewModel(
     private val companionId: Long,
     private val tool: String,
     private val startArgs: String,
+    pluginIdOverride: String = "",
 ) : ViewModel() {
 
     // ---- 状态与输入队列 ----
@@ -69,8 +69,13 @@ class PluginCanvasViewModel(
     /** 一次性提示事件（画布不可用、工具报错等）；页面弹完提示后调 [consumeEvent] 清空。 */
     val event: StateFlow<String?> = _event.asStateFlow()
 
-    /** 对应插件 id；用于查 manifest 与执行层权限。 */
-    private val pluginId: String = manager.pluginIdForTool(tool)
+    /**
+     * 对应插件 id；用于查 manifest 与执行层权限。
+     *
+     * 入口从 manifest.id 传进来的优先：功能开关会把某个工具从注册表拿掉（如 calculator
+     * 关掉 enable_calc 后没有 calc），按工具名反查会落空，画布就没法加载自己的页面。
+     */
+    private val pluginId: String = pluginIdOverride.ifBlank { manager.pluginIdForTool(tool) }
 
     /** 页面可见的网络白名单域名（来自 manifest 的 `webview:<域名>` 权限）。 */
     val allowedDomains: List<String> = CanvasProtocol.allowedDomains(
@@ -111,15 +116,8 @@ class PluginCanvasViewModel(
 
     /** 直接调用插件工具，拿 raw JSON；不经模型、不落库。 */
     private suspend fun callTool(arguments: String): String = withContext(Dispatchers.IO) {
-        manager.registry.dispatch(
-            ToolCall(
-                id = UUID.randomUUID().toString(),
-                name = tool,
-                arguments = arguments,
-                conversationId = conversationId,
-            ),
-            pluginId = pluginId,
-        ).content
+        // 走宿主画布直连：不查模型工具注册表，避免功能开关关掉 launch.tool 后画布失灵。
+        manager.callCanvasTool(pluginId, tool, arguments, conversationId)
     }
 
     // ---- 动作分发 ----
@@ -227,12 +225,14 @@ class PluginCanvasViewModel(
          * @param companionId 角色标识
          * @param tool 工具名
          * @param startArgs 开局参数 JSON
+         * @param pluginId 入口声明的插件 id，缺省按工具名反查
          */
         fun factory(
             context: Context,
             companionId: Long,
             tool: String,
             startArgs: String,
+            pluginId: String = "",
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             /**
@@ -244,7 +244,7 @@ class PluginCanvasViewModel(
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 val app = context.applicationContext as CompanionApp
                 return PluginCanvasViewModel(
-                    AppDatabase.get(app), app.pluginManager, companionId, tool, startArgs,
+                    AppDatabase.get(app), app.pluginManager, companionId, tool, startArgs, pluginId,
                 ) as T
             }
         }

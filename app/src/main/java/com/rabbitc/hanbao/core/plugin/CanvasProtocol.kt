@@ -82,9 +82,10 @@ object CanvasProtocol {
         val encoded = query.split('&').firstOrNull { it.startsWith("d=") }?.removePrefix("d=")
             ?: return null
         if (encoded.length > MAX_ACTION_BYTES * 2) return null
+        // `d` 是桥接脚本 btoa 后把 + / 换成 - _ 且去掉 = 的 base64url，必须用 URL 解码器原样解；
+        // 以前先换成标准字母表再调 getUrlDecoder，遇到 - _ 会直接抛异常被当成非法动作丢掉。
         val decoded = runCatching {
-            val padded = encoded.replace('-', '+').replace('_', '/')
-            String(Base64.getUrlDecoder().decode(padded), Charsets.UTF_8)
+            String(Base64.getUrlDecoder().decode(encoded), Charsets.UTF_8)
         }.getOrNull() ?: return null
         if (decoded.toByteArray(Charsets.UTF_8).size > MAX_ACTION_BYTES) return null
         val obj = runCatching { Json.parseToJsonElement(decoded) }.getOrNull() as? JsonObject

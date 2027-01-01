@@ -211,7 +211,11 @@ class PluginCanvasWebView @JvmOverloads constructor(
     fun loadHtml(html: String, state: String, domains: List<String>) {
         allowedDomains = domains.distinct()
         stateJson = CanvasProtocol.sanitizeState(state)
-        if (html == loadedHtml && web.url != null) {
+        // 入口没变就只推状态。不能拿 web.url 判断页面是否已加载：loadDataWithBaseURL(null, ...)
+        // 之后 web.url 可能为 null，会把每次状态更新都当成新页面整页重载，
+        // 页面被冲回第一个 Tab、表单与焦点全丢，结果卡片落在隐藏面板里看起来就是没显示。
+        // 首次加载尚未完成时提前推状态也没关系：onPageFinished 会再补推一次最新 stateJson。
+        if (html == loadedHtml && loadedHtml.isNotEmpty()) {
             postState(state.orEmpty())
             return
         }

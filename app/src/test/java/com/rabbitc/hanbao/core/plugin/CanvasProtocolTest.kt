@@ -22,6 +22,23 @@ class CanvasProtocolTest {
     }
 
     @Test
+    fun `canvas action roundtrip keeps urlsafe payloads with dash and underscore`() {
+        // 中文参数编码成 base64url 后常带 - 或 _，曾经被错误地换成 + / 再交给 URL 解码器而整条丢掉。
+        val payloads = listOf(
+            """{"action":"run","tool":"metro_info","params":{"kind":"station","city":"深圳","query":"罗湖"}}""",
+            """{"action":"run","tool":"metro_route","params":{"from":"体育西路","to":"增城广场","prefer":"时间最短","detail":true,"city":"广州"}}""",
+            """{"action":"run","tool":"city_weather","params":{"city":"广州","days":3}}""",
+        )
+        for (payload in payloads) {
+            val url = CanvasProtocol.encodeAction(payload)!!
+            val encoded = url.substringAfter("d=")
+            assertTrue(encoded.contains('-') || encoded.contains('_'))
+            val parsed = CanvasProtocol.parseCommand(url) as CanvasProtocol.Command.Action
+            assertEquals(payload, parsed.argsJson)
+        }
+    }
+
+    @Test
     fun `webview host whitelist matches exact and wildcard only`() {
         val perms = listOf("ui:webview", "webview:api.open-meteo.com", "webview:*.example.com", "network:evil.com")
         assertTrue(CanvasProtocol.hostAllowed(perms, "api.open-meteo.com"))

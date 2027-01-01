@@ -46,6 +46,7 @@ class PluginCanvasActivity : AppCompatActivity() {
         MetroInsets.padHead(binding.headBar)
 
         companionId = intent.getLongExtra(EXTRA_COMPANION_ID, 0L)
+        val pluginId = intent.getStringExtra(EXTRA_PLUGIN_ID).orEmpty()
         val tool = intent.getStringExtra(EXTRA_TOOL).orEmpty()
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         val startArgs = intent.getStringExtra(EXTRA_START_ARGS).orEmpty()
@@ -58,7 +59,7 @@ class PluginCanvasActivity : AppCompatActivity() {
         binding.title.text = title.ifBlank { tool }
         vm = ViewModelProvider(
             this,
-            PluginCanvasViewModel.factory(this, companionId, tool, startArgs),
+            PluginCanvasViewModel.factory(this, companionId, tool, startArgs, pluginId),
         )[PluginCanvasViewModel::class.java]
         if (vm.canvasHtml.isBlank()) {
             Toast.makeText(this, "插件未提供画布页面", Toast.LENGTH_SHORT).show()
@@ -145,11 +146,13 @@ class PluginCanvasActivity : AppCompatActivity() {
     // ---- 启动入口 ----
     companion object {
         private const val EXTRA_COMPANION_ID = "companion_id"
+        private const val EXTRA_PLUGIN_ID = "plugin_id"
         private const val EXTRA_TOOL = "tool"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_START_ARGS = "start_args"
 
         /**
+         * @param pluginId 入口声明的插件 id，画布据此取页面与清单，不依赖工具是否已注册
          * @param tool 工具名；@param title 标题；@param startArgs 开局参数 JSON。
          */
         fun intent(
@@ -158,8 +161,10 @@ class PluginCanvasActivity : AppCompatActivity() {
             tool: String,
             title: String,
             startArgs: String,
+            pluginId: String = "",
         ): Intent = Intent(context, PluginCanvasActivity::class.java)
             .putExtra(EXTRA_COMPANION_ID, companionId)
+            .putExtra(EXTRA_PLUGIN_ID, pluginId)
             .putExtra(EXTRA_TOOL, tool)
             .putExtra(EXTRA_TITLE, title)
             .putExtra(EXTRA_START_ARGS, startArgs)

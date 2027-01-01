@@ -1152,6 +1152,41 @@ class PluginManager(
         manifests[canonical(requestedId)]?.permissions?.toSet().orEmpty()
     }
 
+    // ---- 画布直连分发 ----
+    /**
+     * 画布动作直连：按插件 id 直接调插件自己的 `handle_tool`，不查模型工具注册表。
+     *
+     * 为什么不走 [ToolBridge.dispatch]：模型侧功能开关（如 calculator 的 enable_calc）会把
+     * 对应工具从 `specs()` 里拿掉，注册表里就没有这个名字；但画布的开局工具是固定的
+     * 动作通道（launch.tool），若走注册表会报未注册导致画布打不开。这里只要插件已启用
+     * 就直接对话，各功能开关由插件在状态里回报（如 toolbox_state.enabled），界面自行禁用。
+     *
+     * @param requestedId 插件 id（支持 authorId.pluginId 别名）
+     * @param tool 工具名，即画布 manifest 的 launch.tool
+     * @param argsJson 画布动作参数 JSON
+     * @param conversationId 会话 id，供 host_chat_* 按会话隔离读写
+     * @return 插件返回的原始 JSON 文本；插件未启用或调用失败返回空串
+     */
+    suspend fun callCanvasTool(
+        requestedId: String,
+        tool: String,
+        argsJson: String,
+        conversationId: Long,
+    ): String {
+        val id = canonical(requestedId)
+        if (id.isBlank() || tool.isBlank()) return ""
+        val runtime = synchronized(lock) { runtimes[id] } ?: return ""
+        drainEvents()
+        runtime.setConversationId(conversationId)
+        return runCatching {
+            // 多工具插件用 handle_tool(name,args)；老插件只有 handle(args)，自动回退。
+            val multi = runCatching {
+                runtime.call("handle_tool", tool, argsJson).getOrNull()?.firstOrNull() as? String
+            }.getOrNull()
+            multi ?: runtime.call("handle", argsJson).getOrNull()?.firstOrNull() as? String ?: ""
+        }.onFailure { noteFailure(id, it) }.getOrDefault("")
+    }
+
     /**
      * 列出插件目录。
      * @param root 输入参数 root

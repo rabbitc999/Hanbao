@@ -608,7 +608,7 @@ class ChatActivity : AppCompatActivity() {
         val title = launch.title.ifBlank { ext.label.ifBlank { pluginId } }
         startActivity(
             com.rabbitc.hanbao.ui.plugincanvas.PluginCanvasActivity.intent(
-                this, companionId, launch.tool, title, launch.args,
+                this, companionId, launch.tool, title, launch.args, pluginId = pluginId,
             ),
         )
     }
@@ -1792,7 +1792,7 @@ class ChatActivity : AppCompatActivity() {
                         val title = launch.title.ifBlank { label }
                         startActivity(
                             com.rabbitc.hanbao.ui.plugincanvas.PluginCanvasActivity.intent(
-                                this, companionId, launch.tool, title, args,
+                                this, companionId, launch.tool, title, args, pluginId = pluginId,
                             ),
                         )
                     }
