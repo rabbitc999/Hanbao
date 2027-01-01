@@ -1,0 +1,24 @@
+#!/bin/sh
+# 仓库自带提交信息钩子，拒绝标题带中文冒号或英文冒号的提交。
+# 启用方式：在仓库根执行一次 git config core.hooksPath .githooks
+# 与 tools/ci_gate.py 的提交信息规范口径一致，本地先拦，CI 再兜底。
+
+msg_file=$1
+
+# 取第一条非空、非注释行作为提交标题；空标题交给 git 自己报错。
+subject=$(awk '
+    /^#/ { next }
+    /^[[:space:]]*$/ { next }
+    { print; exit }
+' "$msg_file")
+
+case "$subject" in
+*:* | *：*)
+    printf '%s\n' "提交被拒绝，标题里不能出现冒号，中文冒号与英文冒号都不行" >&2
+    printf '%s\n' "当前标题 $subject" >&2
+    printf '%s\n' "请改成一句自然中文，例如 修复闪退的初始化顺序" >&2
+    exit 1
+    ;;
+esac
+
+exit 0
