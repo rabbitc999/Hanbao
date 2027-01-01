@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    关于与更新页：版本检查 / 基础信息 / 相关链接 / 作者的故事 / 使用声明。
+
+    原更新页已合并进这里，设置页只留一个关于入口。
+    自动更新开关打开时每个应用进程检查一次并提醒新版本（系统杀掉进程后重开才再查），
+    页面不另设手动检查入口。
+    整页沿用 MetroAndroid 的关于页结构：字段行两端对齐、故事卡底部一颗读全文。
+    相关链接用字段行（左标签 + 右值）而不是图标底块那套行式卡：这两个链接是同一类东西，
+    摆在一起比拆成两张卡更像一张联系方式，也不会让页面看起来有四个入口。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/mcPageBg"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/headBar"
+        style="@style/QqHeadBar">
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            style="@style/QqHeadIconButton"
+            android:contentDescription="返回"
+            android:src="@drawable/ic_back" />
+
+        <TextView
+            style="@style/QqHeadTitle"
+            android:text="关于" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/page_margin"
+        android:paddingTop="@dimen/gap_8"
+        android:paddingEnd="@dimen/page_margin"
+        android:paddingBottom="@dimen/page_margin"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- 作者：名称与版本是读的信息，不是入口 -->
+            <LinearLayout style="@style/QqCard">
+
+                <TextView
+                    style="@style/QqCardTitle"
+                    android:text="基础信息"
+                    app:drawableStartCompat="@drawable/ic_info"
+                    app:drawableTint="?attr/mcAccentDeep" />
+
+                <LinearLayout style="@style/QqFieldLine">
+
+                    <TextView
+                        style="@style/QqFieldLabel"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="软件名称" />
+
+                    <TextView
+                        style="@style/QqFieldValue"
+                        android:text="憨包" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/QqFieldLine">
+
+                    <TextView
+                        style="@style/QqFieldLabel"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="软件作者" />
+
+                    <TextView
+                        android:id="@+id/aboutAuthor"
+                        style="@style/QqFieldValue"
+                        android:text="小兔糖糖_OvO" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/QqFieldLine">
+
+                    <TextView
+                        style="@style/QqFieldLabel"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="软件版本" />
+
+                    <TextView
+                        android:id="@+id/aboutVersion"
+                        style="@style/QqFieldValue"
+                        android:text="v1.3.2" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/QqRow">
+
+                    <TextView
+                        style="@style/QqFieldLabel"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="自动更新" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/updateAutoSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 相关链接：值用主色，表示点它会走 -->
+            <LinearLayout style="@style/QqCard">
+
+                <TextView
+                    style="@style/QqCardTitle"
+                    android:text="相关链接"
+                    app:drawableStartCompat="@drawable/ic_link"
+                    app:drawableTint="?attr/mcAccentDeep" />
+
+                <LinearLayout
+                    android:id="@+id/rowGithub"
+                    style="@style/QqFieldLine"
+                    android:background="@drawable/bg_icon_ripple"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <TextView
+                        style="@style/QqFieldLabel"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="GitHub" />
+
+                    <TextView
+                        style="@style/QqFieldValue"
+                        android:text="Hanbao"
+                        android:textColor="?attr/mcAccent" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowBilibili"
+                    style="@style/QqFieldLine"
+                    android:background="@drawable/bg_icon_ripple"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <TextView
+                        style="@style/QqFieldLabel"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="B站空间" />
+
+                    <TextView
+                        style="@style/QqFieldValue"
+                        android:text="291318539"
+                        android:textColor="?attr/mcAccent" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 作者的故事：摘要 → 字数/节数 → 读全文。
+                 摘要给 5 行灰底（不是行式卡里那两行说明）：这段文字本身就是入口的理由，
+                 缩到两行只能看到这个应用不注册，不弹广告，读不出它是一篇文章。 -->
+            <LinearLayout style="@style/QqCard">
+
+                <TextView
+                    style="@style/QqCardTitle"
+                    android:text="关于 Ta 的故事"
+                    app:drawableStartCompat="@drawable/ic_text"
+                    app:drawableTint="?attr/mcAccentDeep" />
+
+                <TextView
+                    android:id="@+id/aboutStoryLead"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_field"
+                    android:ellipsize="end"
+                    android:lineSpacingExtra="4dp"
+                    android:maxLines="5"
+                    android:padding="@dimen/gap_12"
+                    android:textColor="@color/qq_text"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/btnReadStory"
+                    style="@style/QqWideButton"
+                    android:layout_marginTop="@dimen/gap_12"
+                    android:text="读全文" />
+            </LinearLayout>
+
+            <!-- 使用声明：免责条款，原文写死在布局里，和版本号无关 -->
+            <LinearLayout style="@style/QqCard">
+
+                <TextView
+                    style="@style/QqCardTitle"
+                    android:text="使用声明"
+                    app:drawableStartCompat="@drawable/ic_info"
+                    app:drawableTint="?attr/mcAccentDeep" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_field"
+                    android:lineSpacingExtra="4dp"
+                    android:padding="@dimen/gap_12"
+                    android:text="@string/disclaimer_text"
+                    android:textColor="@color/qq_text"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

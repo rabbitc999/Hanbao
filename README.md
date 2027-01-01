@@ -1,0 +1,75 @@
+# 憨包
+
+本地优先的 Android AI 伴侣 App，自己捏角色，接任意 OpenAI 兼容接口，像发微信一样聊天。
+
+- 聊天记录、聊天记忆都落在本机 Room 数据库；API Key 用 Android Keystore 加密
+- 除了你配置的模型服务商，没有第三方服务器参与；没有云同步、没有账号系统
+- 当前版本 **1.0.0**，指的是 Android APK 的发布版本；**不打算上架任何应用商店**，通过 GitHub Releases 直接分发 APK 供下载侧载。CLI 不单独发版，源码随 git 仓库同步更新
+
+## 能做什么
+
+- **单聊** 非流式输出、等待回复时可继续发消息（排队合并成下一轮）；带时间和时区感知；正文、图片、文件、关系、情绪用 JSON 返回
+- **角色** 人格标签、5 个强度滑块、MBTI（无、16 型、自定义如 3w5）、文字扮演长文本；男、女、自定义、秘密四档性别，预设头像 + 自定义上传
+- **图片与画图** 多模态图片输入；模型输出的 SVG、HTML 在聊天里直接渲染，可全屏缩放，存图、存源文件
+- **文件** docx、xlsx、txt、md 抽正文，PDF 转图给模型看；附件预览页看全文、翻页、缩放、另存
+- **消息** 引用、收藏、多选、重新生成、查找聊天记录（内容、图片、文件）；滚动摘要
+- **关系与记忆** 关系类型（可锁定）、情绪变化、聊天记忆（可手动改写、删除）
+- **主动消息** WorkManager 周期检查，默认关闭
+- **AI 服务** DeepSeek、OpenAI、Gemini、智谱、阿里百炼、MiniMax、硅基流动、ElevenLabs 等 11 家预设 + 自定义；联网搜索、模型文件解析、在线语音识别、可插拔语音合成
+- **角色感官** 编辑角色可为耳朵（语音识别）与嘴巴（语音合成）选择 AI 服务，系统标签排在最前，默认与大脑一致，也可指定其他模型厂商；嘴巴另提供本地离线合成（Kokoro 8 个中文音色，4 女 4 男）与按角色选择的在线音色；眼睛（图片识别）与手掌（文件解析）为开关，打开即跟随大脑服务，关闭则不使用该能力
+- **语音输入** 按住说话发语音消息，转写文字直接进聊天记忆；AI 服务页顶部可下载约 239 MB 的本地 SenseVoice 模型包，就绪时优先离线识别，未下载则把录音上传给角色耳朵选定的在线 ASR 服务（非流式），本地权重不随 APK 打包
+- **语音播报** 按角色嘴巴选定的服务整段非流式合成后播放，支持 DeepSeek、OpenAI 兼容、智谱、硅基流动、MiniMax、阿里百炼、ElevenLabs、按角色设置的自定义复刻音色，以及本地 Kokoro 离线合成（AI 服务页按需下载约 160 MB 模型，8 个中文音色，不联网不上传）；选系统则使用手机自带合成
+- **插件** Lua 脚本扩展语气、工具、命令，精简包内置 8 个插件：出行服务（自动注入当前位置与天气、高德路线、十八城地铁规划与地铁信息、任意城市天气工具 `city_weather`）、联网搜索、纪念日与待办、五子棋、围棋、象棋、石头剪刀布与理科人设与工具箱（`calculator`）；全插件包额外带语言增强包（9 个）。8 个中的数学与逻辑题通过 `calc` 表达式求值、`code` 沙箱脚本、`cas` 计算机代数系统与 `logic` 逻辑推演真实执行再作答；`cas` 覆盖化简、求导、积分、极限、级数、解方程、矩阵、积分变换、微分方程等两百多个符号运算命令并同时返回文本与 LaTeX 形式，`logic` 覆盖真值表、等值判定、化简与最小化、归结反驳证明、自然演绎检查与合一，设计参考 [VibeLang](https://github.com/rabbitc999/VibeLang)；Android 内置插件默认全部启用（白名单见 [项目口径说明](doc/08-项目口径说明.md)，精简包实际启用 8 个，语言增强包只在全插件包内），终端用户可随时手动关闭；每次工具调用的完整参数与结果会写到插件设置页底部的工具调用记录 Markdown，理科人设与工具箱还会随回复附上本轮调用的 Markdown 文件，并在设置里提供默认关闭的理工科人设
+- **电脑备份** 数据中心可把全部聊天数据加密备份到同一 Wi-Fi 下的电脑，也能从电脑加载最新备份；电脑端用 CLI 的 `hanbao-cli --sync` 服务（见 `cli/README.md`）
+- **拍照** 聊天页相机按钮直接调系统相机拍照发给角色
+- **数据与分享** 加密 `.bak` 导出导入、局域网分享角色、GitHub 版本检查、五套配色
+
+## 快速开始
+
+前置需要 Android Studio、JDK 17、Android SDK 35。
+
+```bash
+./gradlew :app:assembleDebug --offline --console=plain
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+第一次使用时，消息页右上角齿轮 →AI 服务新建服务（填 baseUrl、模型名、API Key）→ 右上角＋新建角色 → 开始聊天。标题栏≡进聊天设置。
+
+关于下载安装，本项目不打算上架 Google Play、各应用商店、App Store，只在 [GitHub Releases](https://github.com/rabbitc999/Hanbao/releases) 发布 APK。手机下载后点开安装，系统提示"未知来源"时放行即可；首次安装不建议卸载旧包，直接覆盖以保留聊天数据。
+
+正式版用 `keystore/hanbao-release.jks` 签名，密码写在仓库根的 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`，和 keystore 一起被 `.gitignore` 排除、不入库）；缺少 keystore 或密码时 release 构建会直接失败，不再回落到 Android Debug 证书。
+
+发布 tag（如 `v1.0.0`）与 GitHub Release 只对应 APK 的三段式 `versionName`，每次发行分两类资产：精简包 `Hanbao-<版本>.apk`（含除语言增强包外的 8 个内置插件：核心插件、纪念日、五子棋、围棋、象棋、石头剪刀布与 calculator）与全插件包 `Hanbao-<版本>-all-plugin.apk`（额外带上语言增强包，共 9 个）。`versionCode` 与版本号字符串解耦，无论版本怎么变化都保持单调不减（只增或不变），确保侧载覆盖安装始终能识别为升级。`cli/` 下的 Rust 命令行与本机服务不单独发布版本，也不进 Release 资产；它由 git 发布同步更新，拉取最新代码后运行 `python tools/build_cli.py --release`（或 `build.sh`、`build.ps1`）自行构建即可。
+
+## 文档
+
+- [文档索引](doc/00-索引.md) 全部文档导航
+- [使用指南](doc/01-使用指南.md) 每个功能怎么用、常见问题
+- [开发指南](doc/02-开发指南.md) 架构、DSH 上下文、数据模型、构建与发布
+- [插件开发](doc/03-插件开发.md) 插件包格式、宿主 API、工具调用协议
+- [插件 API 参考](doc/04-插件API参考.md) 钩子与 host_* 速查
+- [聊天机器人配置](doc/05-聊天机器人配置.md) QQ 机器人、微信 ClawBot、本地 API、手机备份接收、开机自启动
+- [棋类插件原理](doc/06-棋类插件原理.md) 三款棋类的规则与应手思路
+- [架构与硬约束](doc/07-架构与硬约束.md) 红线细则、情绪关系、发布与已知坑
+- [CLI 桌面复刻](cli/README.md) Rust + Lua 的命令行伴侣，与 App 共用 `plugins/` 插件源码（默认只加载出行服务、联网搜索两个核心插件，配置 `all_plugins = true` 或启动加 `--all-plugin` 才加载五子棋、围棋、象棋、猜拳等全部插件（`cliOptional = true`）），可在电脑上复刻同一套提示词与工具调用流程。
+
+## 测试
+
+```bash
+JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" ./gradlew :app:testDebugUnitTest --offline
+python tools/test_lua_stack.py plugins          # Lua 插件冒烟（lua54 解释器），无需模拟器
+```
+
+单测 App 853 项、CLI 275 项，0 失败、0 跳过。
+
+## 数据与隐私
+
+数据都落在本机目录，`databases/ac.db`（Room）、`files/avatar/`、`files/attachments/`、`files/backgrounds/`、`files/keys/`（Key 明文不落库）。
+
+联网只发生在调用你配置的 AI 接口、局域网分享（同一 Wi-Fi）、GitHub 版本检查（可关）以及下载可选的本地语音识别（SenseVoice，国内魔搭 ModelScope 优先，hf-mirror 兜底）与本地语音合成（Kokoro，hf-mirror 优先，Hugging Face 原站兜底）模型的时候。换机用 `.bak` 手动导，API Key 要重填。
+
+## 许可证
+
+本项目以 [MIT License](LICENSE) 发布，可自由使用、修改与再分发，但请保留版权与许可声明。
+
+Lua 引擎由 [mlua](https://github.com/mlua-rs/mlua)（vendored Lua 5.4）提供，作为 Rust 依赖引入，遵循其自身许可；Lua 解析器、虚拟机原始代码版权归 Lua.org、PUC-Rio 所有。

@@ -1,0 +1,64 @@
+package com.rabbitc.hanbao.core.backup
+
+import com.rabbitc.hanbao.core.companion.CustomTrait
+import com.rabbitc.hanbao.core.companion.CustomTraitCatalog
+import com.rabbitc.hanbao.core.companion.CustomTraitCategory
+import com.rabbitc.hanbao.core.data.db.MoodEventEntity
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 备份信封 v2：新增功能的数据必须能完整往返，旧格式仍能读。 */
+class BackupEnvelopeTest {
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    @Test
+    fun `v2 envelope round trips new feature tables`() {
+        val envelope = BackupEnvelope(
+            appVersion = "1.7.0",
+            exportedAt = 123L,
+            moodEvents = listOf(MoodEventEntity(id = 5, companionId = 3, v = 0.4, a = 0.5, tension = 0.2)),
+            customTraits = CustomTraitCatalog(
+                listOf(CustomTrait("uuid", CustomTraitCategory.STYLE, "佛系", "不争不抢", "随便都行")),
+            ),
+        )
+        val decoded = json.decodeFromString(
+            BackupEnvelope.serializer(),
+            json.encodeToString(BackupEnvelope.serializer(), envelope),
+        )
+        assertEquals(2, decoded.formatVersion)
+        assertEquals(envelope.moodEvents, decoded.moodEvents)
+        assertEquals("佛系", decoded.customTraits.traits.single().label)
+    }
+
+    @Test
+    fun `old format backup is still readable`() {
+        val old = """
+            {"formatVersion":1,"appVersion":"1.6.0","exportedAt":1,
+             "companions":[],"conversations":[],"messages":[],
+             "groupMembers":[{"id":1,"conversationId":2,"companionId":3}],
+             "providers":[]}
+        """.trimIndent()
+        val decoded = json.decodeFromString(BackupEnvelope.serializer(), old)
+        assertEquals(1, decoded.formatVersion)
+        assertTrue(decoded.moodEvents.isEmpty())
+        assertTrue(decoded.customTraits.traits.isEmpty())
+    }
+
+    @Test
+    fun `import preview carries new counts`() {
+        val preview = ImportPreview(
+            companions = 1, conversations = 2, messages = 3, memories = 0, insights = 0,
+            attachmentsSizeBytes = 0, conflicts = 0, formatVersion = 2,
+            appVersion = "1.7.0", exportedAt = 1,
+            moodEvents = 6, favorites = 7, customTraits = 8,
+        )
+        val decoded = json.decodeFromString(
+            ImportPreview.serializer(),
+            json.encodeToString(ImportPreview.serializer(), preview),
+        )
+        assertEquals(8, decoded.customTraits)
+    }
+}

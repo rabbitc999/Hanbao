@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    全应用锁定竖屏：每个 <activity> 都必须写 android:screenOrientation="portrait"，
+    <application> 不支持这个属性。新增 Activity 时别忘了同步加上，
+    否则会出现横屏版面（布局全是按竖屏写的）。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 语音输入：只在用户按住说话时申请，不申请后台录音 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 位置默认关闭；开启后只在前台取一次，离线反查城市/区县 -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- 仅 Android 9 及以下保存图片到相册用；10 起走 MediaStore，不需要权限 -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <!-- Android 11+ 包可见性：TTS 服务 + 宿主 launch_app 接口可拉起的白名单应用，
+         不声明的话 getLaunchIntentForPackage 会一律返回 null，跳转永远失败。 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <package android:name="com.autonavi.minimap" />
+        <package android:name="com.baidu.BaiduMap" />
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.eg.android.AlipayGphone" />
+        <package android:name="com.tencent.mobileqq" />
+        <package android:name="com.ss.android.ugc.aweme" />
+        <package android:name="tv.danmaku.bili" />
+        <package android:name="com.taobao.taobao" />
+        <package android:name="com.jingdong.app.mall" />
+        <package android:name="com.netease.cloudmusic" />
+        <package android:name="com.sankuai.meituan" />
+    </queries>
+
+    <application
+        android:name=".CompanionApp"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Companion">
+        <!-- 启动页：白底应用图标 + 渐变应用名，至少停留 5 秒并预热消息缓存 -->
+        <activity
+            android:name=".ui.onboarding.SplashActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/SplashTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 旧库处置页：旧编号数据库不迁移，打开 Room 前由用户确认是否舍弃旧数据 -->
+        <activity
+            android:name=".ui.onboarding.LegacyResetActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- 引导页：首次进入看三页引导，看过（数据库标记）后直接进首页 -->
+        <activity
+            android:name=".ui.onboarding.OnboardingActivity"
+            android:exported="true"
+            android:screenOrientation="portrait" />
+
+        <!-- 首页 = MainActivity（消息列表）。它是根页面，不挂在导航图里 -->
+        <activity
+            android:name=".ui.main.MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 数据中心：独立成页 -->
+        <activity
+            android:name=".ui.data.DataCenterActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 数据中心备份解密预览：看摘要、选导入策略，结果回传数据中心执行 -->
+        <activity
+            android:name=".ui.data.BackupPreviewActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- 设置（一级页）与 AI 服务（设置的下一层）都是独立 Activity -->
+        <activity
+            android:name=".ui.settings.SettingsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 插件管理：列表 / 设置 / 详情，全部是设置的下一层 -->
+        <activity
+            android:name=".ui.plugin.PluginListActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".ui.plugin.PluginSettingsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.plugin.PluginDetailActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <!-- 设置里的两块独立二级页：主动消息 / 更新 -->
+        <activity
+            android:name=".ui.settings.ProactiveSettingsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.provider.ProvidersActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.local.LocalModelsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.companion.CompanionEditActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 角色扮演资料：独立全屏编辑页（看全文 + 改 + 导入 + 另存），结果回传角色编辑页 -->
+        <activity
+            android:name=".ui.companion.RoleplayDocActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 头像裁剪：选完图先到这里确认方形裁剪与圆形预览，再回写角色 / 我的头像 -->
+        <activity
+            android:name=".ui.avatar.AvatarCropActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.chat.ChatActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 隐藏会话聚合页：从消息页底部的聚合行进入 -->
+        <activity
+            android:name=".ui.chat.HiddenConversationsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- 通讯录：底部导航的角色根页，角色按拼音 A-Z 分组 -->
+        <activity
+            android:name=".ui.chat.ContactsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 聊天设置（背景 / 置顶 / 导出 / 删记录） -->
+        <activity
+            android:name=".ui.chat.ChatSettingsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- 收藏夹：消息页的爱心文件夹，按收藏时间倒序分页展示 -->
+        <activity
+            android:name=".ui.favorites.FavoritesActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- 发送收藏：聊天页底部工具条的收藏按钮进来，挑一条发进当前会话 -->
+        <activity
+            android:name=".ui.favorites.FavoriteSendActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 查找聊天记录（按内容 / 日期 / 图片 / 文件） -->
+        <activity
+            android:name=".ui.chat.ChatHistorySearchActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 附件文件预览：图片/PDF 看画面、文档看抽取文字，可另存到本机 -->
+        <activity
+            android:name=".ui.chat.FilePreviewActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- 转发聊天记录：选择角色（单选 / 多选）+ 从联系人选择 + 只读详情 -->
+        <activity
+            android:name=".ui.chat.ForwardPickActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.chat.ForwardContactsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.chat.ForwardDetailActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- 聊天记忆（预览 / 手动改写；自动更新固定全局启用） -->
+        <activity
+            android:name=".ui.chat.ChatSummaryActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- 改写记忆：从摘要页进入的独立全屏编辑页 -->
+        <activity
+            android:name=".ui.chat.MemoryEditActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 聊天背景：从聊天设置进入的独立选择页（预设 + 自定义） -->
+        <activity
+            android:name=".ui.chat.ChatBackgroundActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- 配色样式：五套人群配色，从设置页进入 -->
+        <activity
+            android:name=".ui.settings.ThemeStyleActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- 自定义性格标签编辑页：从聊天设置页进入，内置只读、自定义可编辑 -->
+        <activity
+            android:name=".ui.settings.CustomTraitEditActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 矛盾标签和说明：独立编辑页，标签详情页只做预览 -->
+        <activity
+            android:name=".ui.settings.TraitConflictsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.provider.ProviderEditActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 复制角色：改名字 / 关系类型，选是否带走记忆 -->
+        <activity
+            android:name=".ui.companion.CompanionDuplicateActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 关于（作者 / 相关链接）与作者的故事长文阅读页，从设置页进入 -->
+        <activity
+            android:name=".ui.plugincanvas.PluginCanvasActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.about.AboutActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.about.AboutStoryActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- debug 调试指令。Receiver 自己判断 BuildConfig.DEBUG，release 里直接返回 -->
+        <receiver
+            android:name=".ui.debug.DebugCommandReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.rabbitc.hanbao.action.DEBUG_CREATE_COMPANIONS" />
+                <action android:name="com.rabbitc.hanbao.action.DEBUG_OPEN_ACTIVITY" />
+                <action android:name="com.rabbitc.hanbao.action.DEBUG_PLUGIN_PROBE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 相机拍照与更新 APK 安装：把应用私有目录临时授权给系统相机 / 安装器。
+             authorities 用 applicationId，和 takePhoto() / installApk() 里 FileProvider.getUriForFile 一致。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
+</manifest>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>出行服务</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div>
+      <h1>出行服务</h1>
+      <div class="sub">路线、地铁与天气，出门前查一查</div>
+    </div>
+    <div class="top-actions">
+      <button id="exit" type="button" class="ghost">退出</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="功能切换">
+    <button type="button" class="tab active" role="tab" data-tab="route" id="tab-route" aria-controls="panel-route" aria-selected="true">路线</button>
+    <button type="button" class="tab" role="tab" data-tab="metro" id="tab-metro" aria-controls="panel-metro" aria-selected="false">地铁</button>
+    <button type="button" class="tab" role="tab" data-tab="info" id="tab-info" aria-controls="panel-info" aria-selected="false">站点</button>
+    <button type="button" class="tab" role="tab" data-tab="weather" id="tab-weather" aria-controls="panel-weather" aria-selected="false">天气</button>
+  </nav>
+
+  <div id="notice" class="notice" hidden></div>
+
+  <!-- ---- 高德路线 ---- -->
+  <section class="panel" id="panel-route" role="tabpanel" aria-labelledby="tab-route">
+    <section class="card">
+      <h2>高德路线</h2>
+      <div id="route-key-hint" class="hint" hidden>还没有配置高德 Web 服务 Key，可到插件设置页填写后再查路线。</div>
+      <form id="form-route" class="form">
+        <input id="route-origin" type="text" placeholder="起点，例如 深圳北站" autocomplete="off">
+        <input id="route-dest" type="text" placeholder="终点，例如 深圳湾公园" autocomplete="off">
+        <div class="grid">
+          <label class="field"><span>出行方式</span>
+            <select id="route-mode">
+              <option value="driving">驾车 driving</option>
+              <option value="walking">步行 walking</option>
+              <option value="bicycling">骑行 bicycling</option>
+              <option value="transit">公交 transit</option>
+            </select>
+          </label>
+          <label class="field" id="route-city-field" hidden><span>公交城市 city</span>
+            <input id="route-city" type="text" placeholder="如 北京" autocomplete="off">
+          </label>
+        </div>
+        <button type="submit" class="primary">查路线</button>
+      </form>
+    </section>
+    <section class="card result-card" id="result-amap_route" hidden></section>
+  </section>
+
+  <!-- ---- 地铁规划 ---- -->
+  <section class="panel" id="panel-metro" role="tabpanel" aria-labelledby="tab-metro" hidden>
+    <section class="card">
+      <h2>地铁规划</h2>
+      <form id="form-metro" class="form">
+        <label class="field"><span>城市</span><select id="metro-city"></select></label>
+        <div class="field">
+          <span>起点站</span>
+          <div class="combo">
+            <input id="metro-from" type="text" placeholder="输入站名，例如 人民广场" autocomplete="off">
+            <div class="sugs" id="sugs-metro-from" role="listbox" hidden></div>
+          </div>
+        </div>
+        <div class="field">
+          <span>终点站</span>
+          <div class="combo">
+            <input id="metro-to" type="text" placeholder="输入站名，例如 世纪大道" autocomplete="off">
+            <div class="sugs" id="sugs-metro-to" role="listbox" hidden></div>
+          </div>
+        </div>
+        <div class="grid">
+          <label class="field"><span>规划偏好</span>
+            <select id="metro-prefer">
+              <option value="时间最短">时间最短</option>
+              <option value="换乘最少">换乘最少</option>
+              <option value="距离最短">距离最短</option>
+            </select>
+          </label>
+          <label class="field"><span>发车时刻（可留空）</span>
+            <input id="metro-depart" type="text" placeholder="如 08:30" autocomplete="off">
+          </label>
+        </div>
+        <button type="submit" class="primary">规划路线</button>
+      </form>
+    </section>
+    <section class="card result-card" id="result-metro_route" hidden></section>
+  </section>
+
+  <!-- ---- 地铁信息 ---- -->
+  <section class="panel" id="panel-info" role="tabpanel" aria-labelledby="tab-info" hidden>
+    <section class="card">
+      <h2>站点与线路</h2>
+      <form id="form-info" class="form">
+        <div class="grid">
+          <label class="field"><span>城市</span><select id="info-city"></select></label>
+          <label class="field"><span>查询类型</span>
+            <select id="info-kind">
+              <option value="auto">自动识别 auto</option>
+              <option value="station">站点 station</option>
+              <option value="line">线路 line</option>
+              <option value="network">线网 network</option>
+            </select>
+          </label>
+        </div>
+        <div class="field" id="info-query-field">
+          <span>站名或线路名</span>
+          <div class="combo">
+            <input id="info-query" type="text" placeholder="输入站名或线路名，留空看整张线网" autocomplete="off">
+            <div class="sugs" id="sugs-info-query" role="listbox" hidden></div>
+          </div>
+        </div>
+        <button type="submit" class="primary">查询</button>
+      </form>
+    </section>
+    <section class="card result-card" id="result-metro_info" hidden></section>
+  </section>
+
+  <!-- ---- 城市天气 ---- -->
+  <section class="panel" id="panel-weather" role="tabpanel" aria-labelledby="tab-weather" hidden>
+    <section class="card">
+      <h2>城市天气</h2>
+      <form id="form-weather" class="form">
+        <input id="weather-city" type="text" placeholder="城市名，例如 上海" autocomplete="off">
+        <label class="field"><span>预报天数</span>
+          <select id="weather-days">
+            <option value="1">1 天</option>
+            <option value="2">2 天</option>
+            <option value="3" selected>3 天</option>
+            <option value="4">4 天</option>
+            <option value="5">5 天</option>
+            <option value="6">6 天</option>
+            <option value="7">7 天</option>
+          </select>
+        </label>
+        <button type="submit" class="primary">查天气</button>
+      </form>
+    </section>
+    <section class="card result-card" id="result-city_weather" hidden></section>
+  </section>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

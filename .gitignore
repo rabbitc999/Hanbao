@@ -1,0 +1,112 @@
+# ================= 一键构建汇总产物 =================
+# build.sh 把 APK / CLI / 整包与 SHA256SUMS.txt 汇总到 dist/，不入库。
+/dist/
+
+# ================= Android / Gradle 构建产物 =================
+.gradle/
+.kotlin/
+build/
+/app/build/
+/captures/
+local.properties
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# ================= 遗留的重复目录 =================
+# 历史上项目曾在 android/ 下建过一份副本，现在 Gradle 根目录就是仓库根目录
+# （settings.gradle.kts 与 gradlew 都在这里）。android/ 只剩构建中间产物，不入库。
+/android/
+
+# 同级的参考项目（Metro View），只用于对照 UI 写法；
+# 万一有人把它拷进本仓库也不要提交。
+MetroAndroid/
+
+# ================= 签名与密钥（绝对不入库） =================
+*.jks
+*.keystore
+keystore/
+/keystore.properties
+*.p12
+
+# ================= IDE =================
+.idea/
+*.iml
+*.hprof
+.vscode/
+.cxx/
+
+# ================= 本机调试产物 =================
+# adb 截图、uiautomator dump、临时抓包等
+.shots/
+/*.png
+/*.jpg
+u*.xml
+ui*.xml
+logcat*.txt
+# Git Bash / MSYS 崩溃转储
+*.stackdump
+# 直接丢在仓库根目录的数据库副本
+*.db
+*.db-wal
+*.db-shm
+ac_copy.db
+
+# ================= 插件构建产物 =================
+# 插件源码真相源在项目根 plugins/（入库）；app/src/main/assets/plugins/ 由
+# tools/build_plugins.py 生成（debug 复制源码 / release 编译 .luac 字节码），
+# 属于构建产物，不入库。详见 doc/03-插件开发.md。
+/app/src/main/assets/plugins/
+.data/
+.plugin-data/
+
+# ================= 提示词构建产物 =================
+# 提示词唯一真相源在仓库根 prompt/（入库）；Android 放进 assets/prompts/、CLI 放进 cli/prompts/，
+# 均由 tools/sync_prompts.py 生成（Gradle syncPrompts / cli/build.rs 在构建前自动同步），
+# 属于构建产物，不入库。详见 doc/07-架构与硬约束.md。
+/app/src/main/assets/prompts/
+/cli/prompts/
+
+# ================= Python 工具 =================
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+tools/out/
+
+# ================= 系统 / 编辑器杂项 =================
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.bak
+# 构建脚本的临时 staging（luac 字节码落地中转）
+.tmp-build/
+# 会话/工具本地状态
+.workbuddy/
+
+# LUA-HAL 是 vendored 引擎源码，需要入库（整目录不再排除）；
+# 但 native/JNI 的构建产物不入库，避免 13M 的二进制进仓库。
+third_party/LUA-HAL/build-jni/
+third_party/LUA-HAL/CMakeFiles/
+third_party/LUA-HAL/*.a
+
+# ================= Rust Lua 引擎（android-lua/）=================
+# Cargo 构建产物与 host-test 的 javac 输出不入库；
+# .so 是跨编译产物，装进 app/src/main/jniLibs/ 后由 Gradle 打包。
+android-lua/target/
+android-lua/host-test/classes/
+
+# ================= llama.cpp 原生推理库（android-llm/）=================
+# 交叉编译的中间构建目录（build-arm64-v8a / build-x86_64）不入库；
+# 编出的 .so 由 build.sh 从外部 llama.cpp 检出编译后装进 app/src/main/jniLibs/ 再入库。
+android-llm/build-*/
+
+# Windows 下 cargo 临时目录（TMP/TEMP 指到工作区）
+.cargo-tmp/
+

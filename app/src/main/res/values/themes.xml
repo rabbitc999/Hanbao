@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- 只做浅色（对齐 MetroAndroid）：系统切深色时界面配色不变。
+         配色 / 尺寸来自 metro_colors.xml 与 metro_dimens.xml。 -->
+    <style name="Theme.Companion" parent="Theme.Material3.Light.NoActionBar">
+        <!-- 语义色默认值 = 天青配色。真正的取值在 values/theme_palettes.xml 的
+             ThemeOverlay.Companion.* 里，由 ThemeStyle.applyTo() 在 Activity 创建前套上。 -->
+        <item name="mcAccent">@color/pal_sky_accent</item>
+        <item name="mcAccentDeep">@color/pal_sky_accent_deep</item>
+        <item name="mcAccentSoft">@color/pal_sky_accent_soft</item>
+        <item name="mcBubble">@color/pal_sky_bubble</item>
+        <item name="mcBubbleDeep">@color/pal_sky_bubble_deep</item>
+        <item name="mcHead">@color/pal_sky_head</item>
+        <item name="mcPageBg">@color/pal_sky_page</item>
+        <item name="mcRipple">@color/pal_sky_ripple</item>
+        <!-- 系统 selectableItemBackground / Material 控件的默认点击反馈也一起压掉，
+             和 mcRipple 一起保证所有按钮点下去没有任何颜色变化。 -->
+        <item name="colorControlHighlight">@android:color/transparent</item>
+        <item name="android:colorControlHighlight">@android:color/transparent</item>
+        <item name="colorPrimary">@color/pal_sky_accent</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/pal_sky_accent_soft</item>
+        <item name="colorOnPrimaryContainer">@color/pal_sky_accent_deep</item>
+        <item name="colorSecondary">@color/pal_sky_bubble_deep</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSurface">@color/qq_card</item>
+        <item name="colorOnSurface">@color/qq_text</item>
+        <item name="colorSurfaceVariant">@color/qq_field</item>
+        <item name="colorOnSurfaceVariant">@color/qq_muted</item>
+        <!-- Material3 的弹窗 / 菜单 / 底栏容器色默认带色偏，统一压成纯白卡片色 -->
+        <item name="colorSurfaceContainer">@color/qq_card</item>
+        <item name="colorSurfaceContainerLow">@color/qq_card</item>
+        <item name="colorSurfaceContainerHigh">@color/qq_card</item>
+        <item name="colorSurfaceContainerHighest">@color/qq_card</item>
+        <item name="colorSurfaceContainerLowest">@color/qq_card</item>
+        <item name="colorOutline">@color/qq_line</item>
+        <item name="colorError">@color/qq_danger</item>
+        <item name="android:colorBackground">@color/pal_sky_page</item>
+        <item name="android:windowBackground">@color/pal_sky_page</item>
+        <item name="android:statusBarColor">@color/pal_sky_head</item>
+        <item name="android:navigationBarColor">@color/qq_card</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
+    </style>
+
+    <!-- 启动页：白底全屏；SplashActivity 会在 inflate 前按聊天背景套 overlay，
+         让矢量气泡 / 光晕用对应配色，避免冷启动第一帧闪烁。 -->
+    <style name="SplashTheme" parent="Theme.Companion">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:navigationBarColor">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.Companion.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Metro.Dialog</item>
+        <!-- 弹窗标题按 QQ 口径收小：M3 默认 24sp 配 14sp 正文会头重脚轻 -->
+        <item name="materialAlertDialogTitleTextStyle">@style/Companion.Dialog.Title</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/Companion.Dialog.Body</item>
+        <!-- 关键：M3 会按 elevation 叠加一层主色调（弹窗是 24dp，白色会被染成淡蓝）。
+             这里关掉 elevation overlay，并把 surface container 系列压成纯白卡片色。 -->
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="colorControlHighlight">@android:color/transparent</item>
+        <item name="android:colorControlHighlight">@android:color/transparent</item>
+        <item name="backgroundTint">@color/qq_card</item>
+        <item name="colorSurface">@color/qq_card</item>
+        <item name="colorSurfaceContainer">@color/qq_card</item>
+        <item name="colorSurfaceContainerLow">@color/qq_card</item>
+        <item name="colorSurfaceContainerHigh">@color/qq_card</item>
+        <item name="colorSurfaceContainerHighest">@color/qq_card</item>
+    </style>
+
+    <style name="Companion.Dialog.Title" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/qq_text</item>
+    </style>
+
+    <style name="Companion.Dialog.Body" parent="MaterialAlertDialog.Material3.Body.Text">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/qq_text</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Metro.Dialog" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+</resources>

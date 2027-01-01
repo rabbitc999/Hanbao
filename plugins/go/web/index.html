@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>围棋</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="card">
+  <div class="metrics" id="metrics" aria-label="对局状态">
+    <div class="metric"><span class="metric-label">手数</span><span class="metric-value" id="m-moves">0</span></div>
+    <div class="metric"><span class="metric-label">轮到</span><span class="metric-value" id="m-turn">-</span></div>
+    <div class="metric"><span class="metric-label">黑提白</span><span class="metric-value" id="m-cap-black">0</span></div>
+    <div class="metric"><span class="metric-label">白提黑</span><span class="metric-value" id="m-cap-white">0</span></div>
+    <div class="metric"><span class="metric-label">白贴目</span><span class="metric-value" id="m-komi">6.5</span></div>
+    <div class="metric"><span class="metric-label">虚着</span><span class="metric-value" id="m-passes">0</span></div>
+    <div class="metric"><span class="metric-label">死子标记</span><span class="metric-value" id="m-dead">0</span></div>
+    <div class="metric"><span class="metric-label">结果</span><span class="metric-value" id="m-result">进行中</span></div>
+  </div>
+  <canvas id="board" width="420" height="420"></canvas>
+  <div class="actions">
+    <button id="pass" type="button">虚着 Pass</button>
+    <button id="undo" type="button">悔棋</button>
+    <button id="exit" class="danger" type="button">退出</button>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

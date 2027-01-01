@@ -1,0 +1,336 @@
+package com.rabbitc.hanbao.ui.chat
+
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import androidx.core.view.doOnLayout
+import androidx.core.view.isVisible
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.rabbitc.hanbao.R
+import com.rabbitc.hanbao.databinding.ItemChatListBinding
+import com.rabbitc.hanbao.ui.avatar.AvatarLoader
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+
+/**
+ * 消息列表适配器：单聊 / 隐藏会话聚合入口。
+ *
+ * - 侧滑露出置顶 / 隐藏会话；
+ * - 长按弹同一组菜单；
+ * - 右侧红色角标显示未读数（打开会话时自动清零，没有手动标为已读）。
+ */
+class ConversationListAdapter(
+    private val onOpenSingle: (com.rabbitc.hanbao.core.data.db.ChatListRow) -> Unit,
+    private val onOpenHidden: (ConversationRow.Hidden) -> Unit,
+    private val onPin: (ConversationRow) -> Unit,
+    private val onHide: (ConversationRow) -> Unit,
+) : ListAdapter<ConversationRow, ConversationListAdapter.VH>(DIFF) {
+
+    // ---- 适配器状态与生命周期 ----
+    /** 草稿按会话 key 索引，由主页每次 render 前刷新进来。 */
+    var drafts: Map<String, com.rabbitc.hanbao.core.chat.ChatDrafts.Draft> = emptyMap()
+
+    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val dateFormat = SimpleDateFormat("MM-dd", Locale.getDefault())
+    private val touchSlop = ViewConfiguration.getTouchSlop()
+
+    /** 同一时刻只允许一行处于侧滑打开状态。 */
+    private var openFront: View? = null
+
+    /**
+     * 创建列表项 ViewHolder 并加载条目布局。
+     *
+     * @param parent 父布局
+     * @param viewType viewType
+     * @return VH 类型结果
+     */
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
+        VH(ItemChatListBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+    /**
+     * 把数据绑定到指定位置的列表项。
+     *
+     * @param holder 视图持有者
+     * @param position 列表位置
+     */
+    override fun onBindViewHolder(holder: VH, position: Int) = holder.bind(getItem(position))
+
+    /**
+     * 列表项被回收时清理视图上的临时状态。
+     * 复用前必须还原，否则错位显示。
+     *
+     * @param holder 视图持有者
+     */
+    override fun onViewRecycled(holder: VH) {
+        holder.resetSwipe()
+        if (openFront === holder.front) openFront = null
+        super.onViewRecycled(holder)
+    }
+
+    /**
+     * 关闭除 [except] 外其它已侧滑打开的行，保证同一时刻只露出一行操作按钮。
+     * @param except 当前正在打开、需要保持的行
+     */
+    private fun closeOthers(except: View) {
+        openFront?.takeIf { it !== except }?.animate()?.translationX(0f)?.setDuration(160)?.start()
+        openFront = except
+    }
+
+    // ---- 视图持有者与侧滑手势 ----
+    /**
+     * VH 类。
+     */
+    inner class VH(private val b: ItemChatListBinding) : RecyclerView.ViewHolder(b.root) {
+
+        val front: View get() = b.front
+
+        private var downX = 0f
+        private var downY = 0f
+        private var startX = 0f
+        private var swiping = false
+        private var actionsWidth = 0
+
+        init {
+            b.front.doOnLayout { actionsWidth = b.actions.width }
+
+            b.front.setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.x
+                        downY = event.y
+                        startX = v.translationX
+                        swiping = false
+                        false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.x - downX
+                        val dy = event.y - downY
+                        // 仅当横向位移超过系统阈值且明显大于纵向位移时才判定为侧滑，
+                        // 避免误伤纵向滚动；一旦确认侧滑就拦截父容器，防止列表跟着滚
+                        if (!swiping && abs(dx) > touchSlop && abs(dx) > abs(dy)) {
+                            swiping = true
+                            v.parent.requestDisallowInterceptTouchEvent(true)
+                        }
+                        if (swiping) {
+                            v.translationX = (startX + dx).coerceIn(-actionsWidth.toFloat(), 0f)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (swiping) {
+                            settle(v)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    else -> false
+                }
+            }
+
+            b.front.setOnLongClickListener {
+                if (swiping) {
+                    true
+                } else {
+                    val item = bindingAdapterPosition.takeIf { it >= 0 }?.let(::getItem)
+                    if (item != null) showMenu(item)
+                    true
+                }
+            }
+
+            b.actionPin.setOnClickListener { act { onPin(it) } }
+            b.actionHide.setOnClickListener { act { onHide(it) } }
+        }
+
+        // ---- 行数据绑定 ----
+        /**
+         * 把数据绑定到视图或控件。
+         *
+         * @param item 条目
+         */
+        fun bind(item: ConversationRow) {
+            b.front.translationX = 0f
+            when (item) {
+                is ConversationRow.Single -> {
+                    val row = item.row
+                    AvatarLoader.bind(b.avatar, row.companionId, row.avatarRef)
+                    b.name.text = row.companionName
+                    bindPreview(
+                        draftKey = com.rabbitc.hanbao.core.chat.ChatDrafts.singleKey(row.companionId),
+                        fallback = com.rabbitc.hanbao.core.chat.ChatListPreview.of(
+                            row.lastMessage, row.lastAttachmentMime, row.lastAttachmentPath,
+                        )
+                            ?.let { RichContent.preview(it, 60) }
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "还没有聊天，去打个招呼吧",
+                    )
+                    b.time.text = formatTime(row.updatedAt)
+                    b.front.setOnClickListener { onOpenSingle(row) }
+                }
+                is ConversationRow.Hidden -> {
+                    b.avatar.setImageResource(R.drawable.ic_hidden_session)
+                    b.name.text = "隐藏会话"
+                    b.preview.text = if (item.unreadCount > 0) {
+                        "${item.sessions.size} 个会话有新消息"
+                    } else {
+                        "${item.sessions.size} 个会话已收起"
+                    }
+                    b.time.text = ""
+                    b.front.setOnClickListener { onOpenHidden(item) }
+                }
+            }
+            // 置顶行给一点浅灰底色，和普通会话区分开；隐藏会话聚合行保持白色。
+            b.front.setBackgroundColor(
+                b.root.context.getColor(if (item.pinned) R.color.qq_field else R.color.white),
+            )
+            b.actionPin.text = when (item) {
+                is ConversationRow.Hidden -> "恢复"
+                else -> if (item.pinned) "取消置顶" else "置顶"
+            }
+            b.actionHide.text = if (item is ConversationRow.Hidden) "全部恢复" else "隐藏会话"
+            bindUnread(item.unreadCount)
+        }
+
+        /**
+         * 重置Swipe。
+         */
+        fun resetSwipe() {
+            swiping = false
+            b.front.translationX = 0f
+        }
+
+        // ---- 预览与角标 ----
+        /** 有草稿时预览行显示橙色铅笔 + 草稿内容，盖掉最后一条消息；没有就恢复普通样式。 */
+        private fun bindPreview(draftKey: String, fallback: String) {
+            val draft = drafts[draftKey]
+            if (draft != null && !draft.isEmpty) {
+                b.preview.text = draft.preview
+                b.preview.setCompoundDrawablesWithIntrinsicBounds(
+                    androidx.core.content.ContextCompat.getDrawable(b.root.context, R.drawable.ic_draft),
+                    null, null, null,
+                )
+                b.preview.compoundDrawablePadding = 4
+            } else {
+                b.preview.text = fallback
+                b.preview.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null)
+            }
+        }
+
+        /**
+         * 绑定Unread。
+         *
+         * @param count count
+         */
+        private fun bindUnread(count: Int) {
+            b.unreadBadge.isVisible = count > 0
+            if (count > 0) b.unreadBadge.text = if (count > 99) "99+" else count.toString()
+        }
+
+        // ---- 侧滑动作与长按菜单 ----
+        /**
+         * settle相关处理。
+         *
+         * @param v v
+         */
+        private fun settle(v: View) {
+            val open = v.translationX < -actionsWidth * 0.45f
+            v.animate()
+                .translationX(if (open) -actionsWidth.toFloat() else 0f)
+                .setDuration(160)
+                .start()
+            if (open) closeOthers(v) else if (openFront === v) openFront = null
+        }
+
+        /**
+         * act相关处理。
+         *
+         * @param action action
+         */
+        private fun act(action: (ConversationRow) -> Unit) {
+            val item = bindingAdapterPosition.takeIf { it >= 0 }?.let(::getItem) ?: return
+            action(item)
+            close(b.front)
+        }
+
+        /**
+         * close相关处理。
+         *
+         * @param v v
+         */
+        private fun close(v: View) {
+            v.animate().translationX(0f).setDuration(160).start()
+            if (openFront === v) openFront = null
+        }
+
+        /** 长按弹 QQ 式深色横条菜单，锚在这一行上；不再用居中 Dialog 盖住整页。 */
+        private fun showMenu(item: ConversationRow) {
+            val pinLabel = if (item.pinned) "取消置顶" else "置顶"
+            val menuItems = when (item) {
+                is ConversationRow.Single -> listOf(
+                    ConversationActionPopup.Item(pinLabel) { onPin(item) },
+                    ConversationActionPopup.Item("隐藏会话") { onHide(item) },
+                )
+                is ConversationRow.Hidden -> listOf(
+                    ConversationActionPopup.Item("恢复全部会话") { onHide(item) },
+                )
+            }
+            val activity = b.root.context as? android.app.Activity ?: return
+            val list = b.root.parent as? RecyclerView ?: return
+            ConversationActionPopup.show(activity, list, b.front, menuItems)
+        }
+
+        /** 今天显示 HH:mm，昨天显示昨天，更早显示 MM-dd。 */
+        private fun formatTime(time: Long): String {
+            val now = Calendar.getInstance()
+            val then = Calendar.getInstance().apply { timeInMillis = time }
+            val sameDay = now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+                now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
+            if (sameDay) return timeFormat.format(Date(time))
+            val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+            val isYesterday = yesterday.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+                yesterday.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
+            return if (isYesterday) "昨天" else dateFormat.format(Date(time))
+        }
+    }
+
+    // ---- 差异比较 ----
+    private companion object {
+        val DIFF = object : DiffUtil.ItemCallback<ConversationRow>() {
+            /**
+             * 判断两个条目是否为同一实体。
+             * DiffUtil 用它决定移动还是刷新。
+             *
+             * @param oldItem oldItem
+             * @param newItem newItem
+             * @return Boolean 类型结果
+             */
+            override fun areItemsTheSame(oldItem: ConversationRow, newItem: ConversationRow): Boolean =
+                when {
+                    oldItem is ConversationRow.Single && newItem is ConversationRow.Single ->
+                        oldItem.row.companionId == newItem.row.companionId
+                    oldItem is ConversationRow.Hidden && newItem is ConversationRow.Hidden -> true
+                    else -> false
+                }
+
+            /**
+             * 判断同一实体的内容是否变化。
+             * DiffUtil 用它决定是否触发局部刷新。
+             *
+             * @param oldItem oldItem
+             * @param newItem newItem
+             * @return Boolean 类型结果
+             */
+            override fun areContentsTheSame(oldItem: ConversationRow, newItem: ConversationRow): Boolean =
+                oldItem == newItem
+        }
+    }
+}

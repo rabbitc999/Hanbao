@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    AI 服务配置页（独立 Activity）：
+    和设置页一致，按服务信息 / 能力拆成卡片；
+    温度与深度思考是角色的单一属性，不放这里。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/mcPageBg">
+
+    <LinearLayout
+        android:id="@+id/headBar"
+        style="@style/QqHeadBar">
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            style="@style/QqHeadIconButton"
+            android:contentDescription="返回"
+            android:src="@drawable/ic_back" />
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/QqHeadTitle"
+            android:text="添加 AI 服务" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/page_margin"
+        android:paddingTop="@dimen/gap_8"
+        android:paddingEnd="@dimen/page_margin"
+        android:paddingBottom="@dimen/page_margin"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- ===== 服务信息 ===== -->
+            <LinearLayout style="@style/QqCard">
+
+                <TextView
+                    style="@style/QqSectionTitle"
+                    android:text="服务信息" />
+
+                <TextView
+                    style="@style/QqFormLabel"
+                    android:text="预设服务商" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/presetGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:chipSpacingHorizontal="@dimen/gap_6"
+                    app:chipSpacingVertical="@dimen/gap_6"
+                    app:singleSelection="true" />
+
+                <TextView
+                    style="@style/QqFormLabel"
+                    android:text="服务名称" />
+
+                <EditText
+                    android:id="@+id/nameInput"
+                    style="@style/QqInput"
+                    android:hint="例如：DeepSeek"
+                    android:importantForAutofill="no"
+                    android:inputType="text"
+                    android:maxLines="1" />
+
+                <TextView
+                    style="@style/QqFormLabel"
+                    android:text="API Base URL" />
+
+                <EditText
+                    android:id="@+id/baseUrlInput"
+                    style="@style/QqInput"
+                    android:hint="https://api.deepseek.com/v1"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri"
+                    android:maxLines="1" />
+
+                <TextView
+                    style="@style/QqFormLabel"
+                    android:text="模型名称" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/gap_8"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/modelInput"
+                        style="@style/QqInput"
+                        android:hint="deepseek-chat"
+                        android:layout_height="40dp"
+                        android:importantForAutofill="no"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:inputType="text"
+                        android:maxLines="1" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnModels"
+                        style="@style/QqWideButton.Secondary"
+                        android:layout_height="40dp"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_marginLeft="@dimen/gap_8"
+                        android:text="获取模型列表" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/QqFormLabel"
+                    android:text="API Key" />
+
+                <EditText
+                    android:id="@+id/apiKeyInput"
+                    style="@style/QqInput"
+                    android:hint="sk-前缀开头的 API-KEY，加密存储"
+                    android:importantForAutofill="no"
+                    android:inputType="textPassword"
+                    android:maxLines="1" />
+            </LinearLayout>
+
+            <!-- ===== 能力 ===== -->
+            <LinearLayout style="@style/QqCard">
+
+                <TextView
+                    style="@style/QqSectionTitle"
+                    android:text="能力" />
+
+
+                <!-- 最大输出：左文字 + 中滑杆 + 右数值行版式 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="@dimen/gap_2"
+                    android:paddingBottom="@dimen/gap_2">
+
+                    <TextView
+                        style="@style/QqMuted"
+                        android:layout_width="76dp"
+                        android:text="最大输出"
+                        android:textColor="@color/qq_text"
+                        android:textSize="14sp" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/tokensSlider"
+                        style="@style/QqSlider"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:stepSize="128"
+                        android:value="2048"
+                        android:valueFrom="256"
+                        android:valueTo="400000"
+                        app:labelBehavior="gone" />
+
+                    <TextView
+                        android:id="@+id/tokensLabel"
+                        style="@style/QqMuted"
+                        android:layout_width="40dp"
+                        android:gravity="end"
+                        android:text="2k" />
+                </LinearLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/visionCheck"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/list_row_min_height"
+                    android:layout_marginTop="-12dp"
+                    android:text="图片理解"
+                    android:textColor="@color/qq_text"
+                    android:textSize="14sp" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/fileParsingCheck"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/list_row_min_height"
+                    android:layout_marginTop="-12dp"
+                    android:text="文件解析"
+                    android:textColor="@color/qq_text"
+                    android:textSize="14sp" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/webSearchCheck"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/list_row_min_height"
+                    android:layout_marginTop="-12dp"
+                    android:text="联网搜索"
+                    android:textColor="@color/qq_text"
+                    android:textSize="14sp" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/speechRecognitionCheck"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/list_row_min_height"
+                    android:layout_marginTop="-12dp"
+                    android:text="语音识别"
+                    android:textColor="@color/qq_text"
+                    android:textSize="14sp" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/speechSynthesisCheck"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/list_row_min_height"
+                    android:layout_marginTop="-12dp"
+                    android:text="语音合成"
+                    android:textColor="@color/qq_text"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

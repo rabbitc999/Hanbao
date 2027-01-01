@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI 服务页：从设置页进来（二级页），标题栏带返回 + 右上角＋。
+     标题栏固定，下方本地离线语音卡片、本机大模型卡片与 AI 服务列表整体垂直滚动；
+     测试结果用 Toast 提示，不占页面版面。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/mcPageBg">
+
+    <LinearLayout
+        android:id="@+id/headBar"
+        style="@style/QqHeadBar">
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            style="@style/QqHeadIconButton"
+            android:contentDescription="返回"
+            android:src="@drawable/ic_back" />
+
+        <TextView
+            style="@style/QqHeadTitle"
+            android:text="AI 服务" />
+
+        <ImageButton
+            android:id="@+id/btnAdd"
+            style="@style/QqHeadIconButton"
+            android:contentDescription="添加服务"
+            android:src="@drawable/ic_add" />
+    </LinearLayout>
+
+    <!-- 头部以下整体滚动：三张本地卡片在上，AI 服务列表与空态在下 -->
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:scrollbars="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- 本地语音识别卡片：展示下载状态与操作按钮 -->
+            <LinearLayout
+                android:id="@+id/localAsrCard"
+                style="@style/QqCard"
+                android:layout_marginStart="@dimen/page_margin"
+                android:layout_marginTop="@dimen/page_margin"
+                android:layout_marginEnd="@dimen/page_margin">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_mic"
+                        android:tint="?attr/mcAccentDeep" />
+
+                    <TextView
+                        android:id="@+id/localAsrTitle"
+                        style="@style/QqSectionTitle"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="@dimen/gap_6"
+                        android:layout_marginBottom="0dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/local_asr_title" />
+
+                    <TextView
+                        android:id="@+id/localAsrBadge"
+                        style="@style/QqMiniTag"
+                        android:text="@string/local_badge_not_downloaded" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/localAsrDesc"
+                    style="@style/QqMuted"
+                    android:layout_width="match_parent"
+                    android:paddingTop="@dimen/gap_4"
+                    android:text="@string/local_asr_desc" />
+
+                <ProgressBar
+                    android:id="@+id/localAsrProgress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="4dp"
+                    android:layout_marginTop="@dimen/gap_8"
+                    android:max="100"
+                    android:progressBackgroundTint="@color/qq_line"
+                    android:progressTint="?attr/mcAccent"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/localAsrAction"
+                    style="@style/QqWideButton.Secondary"
+                    android:layout_marginTop="@dimen/gap_10"
+                    android:text="@string/local_action_download" />
+            </LinearLayout>
+
+            <!-- 本地语音合成卡片：展示下载状态与操作按钮 -->
+            <LinearLayout
+                android:id="@+id/localTtsCard"
+                style="@style/QqCard"
+                android:layout_marginStart="@dimen/page_margin"
+                android:layout_marginTop="6dp"
+                android:layout_marginEnd="@dimen/page_margin">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_volume_on"
+                        android:tint="?attr/mcAccentDeep" />
+
+                    <TextView
+                        style="@style/QqSectionTitle"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="@dimen/gap_6"
+                        android:layout_marginBottom="0dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/local_tts_title" />
+
+                    <TextView
+                        android:id="@+id/localTtsBadge"
+                        style="@style/QqMiniTag"
+                        android:text="@string/local_badge_not_downloaded" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/localTtsDesc"
+                    style="@style/QqMuted"
+                    android:layout_width="match_parent"
+                    android:paddingTop="@dimen/gap_4"
+                    android:text="@string/local_tts_desc" />
+
+                <ProgressBar
+                    android:id="@+id/localTtsProgress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="4dp"
+                    android:layout_marginTop="@dimen/gap_8"
+                    android:max="100"
+                    android:progressBackgroundTint="@color/qq_line"
+                    android:progressTint="?attr/mcAccent"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/localTtsAction"
+                    style="@style/QqWideButton.Secondary"
+                    android:layout_marginTop="@dimen/gap_10"
+                    android:text="@string/local_action_download" />
+            </LinearLayout>
+
+            <!-- 本机大模型卡片：展示当前档位与状态，点管理进入档位页（下载 / 删除 / 启用） -->
+            <LinearLayout
+                android:id="@+id/localLlmCard"
+                style="@style/QqCard"
+                android:layout_marginStart="@dimen/page_margin"
+                android:layout_marginTop="6dp"
+                android:layout_marginEnd="@dimen/page_margin">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_robot"
+                        android:tint="?attr/mcAccentDeep" />
+
+                    <TextView
+                        android:id="@+id/localLlmTitle"
+                        style="@style/QqSectionTitle"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="@dimen/gap_6"
+                        android:layout_marginBottom="0dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/local_llm_title" />
+
+                    <TextView
+                        android:id="@+id/localLlmBadge"
+                        style="@style/QqMiniTag"
+                        android:text="@string/local_llm_badge_idle" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/localLlmDesc"
+                    style="@style/QqMuted"
+                    android:layout_width="match_parent"
+                    android:paddingTop="@dimen/gap_4"
+                    android:text="@string/local_llm_desc_idle" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/localLlmAction"
+                    style="@style/QqWideButton.Secondary"
+                    android:layout_marginTop="@dimen/gap_10"
+                    android:text="@string/local_llm_action_manage" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false"
+                    android:paddingStart="@dimen/page_margin"
+                    android:paddingTop="0dp"
+                    android:paddingEnd="@dimen/page_margin"
+                    android:paddingBottom="@dimen/page_margin"
+                    android:scrollbars="none" />
+
+                <TextView
+                    android:id="@+id/emptyHint"
+                    style="@style/QqMuted"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:padding="@dimen/gap_16"
+                    android:text="还没有 AI 服务，点击右上角＋添加。API Key 由系统安全存储加密保存。"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

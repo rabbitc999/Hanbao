@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 引用块：不再单独铺一层底色，背景直接跟气泡一致；
+     左侧 3dp 竖线标记引用范围，右侧箭头仍是点击跳转。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="3dp"
+        android:gravity="start">
+        <shape android:shape="rectangle">
+            <solid android:color="#80FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

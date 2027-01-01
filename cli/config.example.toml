@@ -1,0 +1,202 @@
+# 复制为 config.toml 后填写。也可全部用环境变量覆盖（见 README）。
+
+[api]
+# OpenAI 兼容端点，填到 /v1 为止；DeepSeek / OpenAI / 通义 / 本地 Ollama 都能用。
+base_url = "https://api.deepseek.com/v1"
+api_key = "sk-替换成你自己的"
+model = "deepseek-chat"
+# 0.0..2.0，按服务商支持范围填写。
+temperature = 0.7
+# 0 = 不限制（按模型上限）；建议留 0。
+max_tokens = 0
+# 流式输出：模型边生成边打印，体验更好；报错时会自动回退一次非流式。
+stream = true
+# 单次请求超时（秒）。
+timeout_secs = 120
+
+# 服务商能力声明（与手机端 AI 服务页的三个能力开关对齐，只放能力不含密钥）。
+# 文件识别只走服务商 Files API（file_id），CLI 内部不做文字抽取或图片识别；
+# supports_file_parsing = true 时必须给 https 的 files_api，否则按未开启处理。
+[api.capabilities]
+supports_vision = false
+supports_web_search = false
+supports_file_parsing = false
+# files_api = "https://api.deepseek.com/files"
+# web_search_api = "https://api-docs.deepseek.com/zh-cn/guides/web_search"
+
+[app]
+# 兼容旧字段：单聊提示词由角色人格 + 仓库根 prompt/*.tmpl 生成，此字段不再参与单聊。
+system_prompt = "你是一个简洁、友善的命令行助手。用中文回答。"
+# 最多保留多少条历史消息（超出从最早的轮次开始丢）。
+history_limit = 40
+# 旧会话目录（单聊已改用 data_dir 下的角色目录）。
+sessions_dir = ".sessions"
+# 兼容旧字段：只写一个插件目录时用它。源码真相源就是项目根 plugins/。
+plugins_dir = "plugins"
+# 实际扫描的插件根目录（相对进程启动时的工作目录，通常从 cli/ 启动 → ../plugins 指向项目根）。
+# 插件源码真相源是项目根 plugins/；app/src/main/assets/plugins/ 是构建产物，
+# CLI 一律读源码，不依赖构建产物，所以不要加 assets 路径。
+# 同名插件以先出现的路径为准；这里只挂本地自定义插件目录。
+plugin_paths = ["../plugins"]
+# 是否加载 manifest 标记 optional 的可选插件（游戏 / 彩蛋类，默认不加载）。
+# 与启动参数 --all-plugin 等价；默认 false 只加载两个核心插件
+# （棋类也要设为 true 才加载，Android 标准包默认带五子棋，围棋 / 象棋在可选包）。
+all_plugins = false
+# 单聊数据目录：角色档案 / 会话 / 情绪 / 关系历史 / 图片都在这里。
+data_dir = ".data"
+
+# 宿主环境：手机端由 Android bridge 提供，PC 用这里的值降级。
+# PC 没有 GPS，位置直接填经纬度；lat/lon 都是 0 表示未配置（插件不注入位置）。
+[host]
+latitude = 39.9042
+longitude = 116.4074
+location_description = "北京市"
+# 密钥名 → 环境变量名。插件 host_secret_get("amap_key") 会读 AI_REPLY_SECRET_AMAP_KEY。
+[host.secrets]
+amap_key = "AI_REPLY_SECRET_AMAP_KEY"
+
+# 单个插件的开关与设置。key 为插件 id。
+# 设置项默认值来自各插件的 manifest.settings，这里写的值覆盖默认值。
+# 默认只启用联网搜索与出行服务；其余插件（含 calculator 理科人设与工具箱）默认关闭，需要时把 enabled 改成 true。
+[plugins.hello]
+enabled = false
+[plugins.hello.settings]
+style = "自然"          # 自然 / 温柔 / 简洁
+
+[plugins.anniversary]
+enabled = false
+
+# 语言增强：风格文案在插件包 styles/ 下，这里只调开关与强度。
+[plugins.language-boost]
+enabled = false
+[plugins.language-boost.settings]
+enabled = "true"
+style = "温柔"          # 温柔 / 傲娇 / 文艺 / 简洁 / 毒舌
+intensity = "3"         # 1-5，0=关闭
+
+# 出行服务（默认启用）：amap_route（高德驾车/步行/骑行/公交）+ metro_route / metro_info（十八城地铁）
+# + city_weather（任意城市天气，免 Key）；on_prompt 自动注入当前所在位置与天气。
+# 高德路线需配 AI_REPLY_SECRET_AMAP_KEY；没 Key 时该工具返回未配置提示，地铁与天气工具不受影响。
+[plugins.travel-buddy]
+enabled = true
+[plugins.travel-buddy.settings]
+city = "北京"
+prefer = "时间最短"
+
+# 联网搜索（默认启用，Bing 公共端点，无需 Key）。
+[plugins.web-search]
+enabled = true
+[plugins.web-search.settings]
+max_results = "5"
+
+# 手机备份同步服务（hanbao-cli --sync）：给手机 App备份到电脑 / 从电脑加载用的局域网 TCP 端。
+# 只经手已加密的 .bak；无登录、无 TLS，仅用于可信局域网。
+[sync]
+bind = "0.0.0.0"
+port = 28302
+dir = "backups"         # 相对路径按启动时的工作目录解析，写绝对路径更稳妥
+
+# ───────────── QQ 机器人（--serve 全量服务自动启动）─────────────
+# 凭证优先读环境变量 QQBOT_APP_ID / QQBOT_APP_SECRET，其次读这里；不要把真实密钥提交进仓库。
+[qq]
+# app_id = "你的机器人 AppID"
+# app_secret = "你的机器人 AppSecret"
+# api_base = "https://api.sgroup.qq.com"
+# token_base_url = "https://bots.qq.com"
+# 模板角色（只读，改模板只影响之后的新克隆）：
+bot_template = "qqBot"
+group_template = "qqGroup"
+# 私聊白名单 fail-closed：空名单拒绝所有人（先用 /whoami 或 bindings 拿 openid）
+c2c_mode = "allowlist"
+c2c_allow = []
+# 群聊：默认开放 + 必须 @bot
+group_mode = "open"
+group_allow = []
+require_mention = true
+group_relation_evolve = false
+# 群管理员（group_openid → 成员 openid 列表），写成内联表或注释掉：
+# group_admins = { "GROUP_OPENID" = ["MEMBER_OPENID"] }
+
+# 出站显示策略（对齐手机端 ChatDisplayPolicy / BubbleSplitter；本地 API /qq/config 也可改）
+strip_trailing_punctuation = true
+split_double_newline = true
+max_bubbles = 4
+# 模型 SVG 转 JPG 的分辨率：720p / 1080p / 2K / 4K
+image_resolution = "1080p"
+# font_path = "C:/Windows/Fonts/msyh.ttc"
+# 私聊流式默认关闭：完全生成后一次性发送更稳妥，思考期间先发正在输入状态
+streaming = false
+rate_per_sender = 30
+rate_per_group = 60
+rate_global = 200
+text_chunk_limit = 4500
+max_queue = 20
+session_idle_timeout = 1800
+markdown_support = false
+file_max_per_turn = 5
+
+# ───────────── 本地 HTTP/WS API（--serve，给本地 GUI）─────────────
+[server]
+bind = "127.0.0.1"
+port = 8787
+# 留空则首次启动生成随机 token 写入 <data_dir>/server_token
+token = ""
+cors_origins = []
+# 可选：托管 GUI 静态产物目录
+serve_gui = ""
+# 开机（登录）自启动：true 时每次按服务形态启动都会登记系统自启动项
+autostart = false
+# Windows 下隐藏控制台（仅独占控制台时生效；从已有终端启动不会藏掉终端）
+hide_console = false
+
+# 手机 OpenAI 兼容端点：独立端口，只暴露 POST /chat/completions，与 [server] 端口互斥。
+# 手机端 Base URL 直接填 http://<PC-IP>:8894（客户端自动补 /chat/completions），
+# API Key 填 <data_dir>/server_token 的内容。
+[openai]
+enabled = false
+bind = "0.0.0.0"
+port = 8894
+
+# ───────────── 微信 ClawBot / iLink（--serve 全量服务自动启动）─────────────
+# 先运行 `hanbao-cli --wx-bind` 扫码登录，或用管理台机器人管理扫码
+# （凭据写入 data_dir/weixin/credentials.json，0600）。
+# 也可用环境变量 WEIXIN_BOT_TOKEN / WEIXIN_BASE_URL 临时覆盖。
+[weixin]
+base_url = "https://ilinkai.weixin.qq.com"
+# 模板角色：每个微信用户首次发消息时克隆一份 wxBot@<hash8>（会话/记忆/关系隔离）
+bot_template = "wxBot"
+# 可选：指定一个已有角色作为微信默认角色（克隆源）；留空 = 用 wxBot 模板本身
+# default_character = "小雪"
+# 允许的微信用户 id 白名单；空 = 不限制（只受 ClawBot 自身绑定关系约束）
+allow_users = []
+max_chunk = 1500
+send_interval_ms = 2000
+poll_timeout_ms = 35000
+debug = false
+
+# ───────────── 限流 / 风控待发队列（QQ 与微信共用）─────────────
+# 服务端限流或风控时先把消息落盘到 <data_dir>/outbox_qq.json / outbox_weixin.json，
+# 指数退避补发；重启后自动续发。参数错误、鉴权失败、用户拒收、每日上限不暂存。
+[outbox]
+enabled = true
+poll_secs = 10            # 补发轮询间隔（秒）
+max_age_secs = 21600      # 单条最长存活 6 小时
+max_attempts = 12         # 单条最多补发次数，避免无限重试触发平台处罚
+max_items = 256           # 队列容量上限
+
+# ───────────── 本机模型部署（llama.cpp / llama-server）─────────────
+# 不内嵌推理引擎、不分发权重；先安装带 GPU 后端的 llama.cpp，再运行
+# `hanbao-cli --local-status` 与 `--local-setup` 自动探测并下载。
+[local]
+enabled = false
+runtime = "auto"          # 或 llama-server 绝对路径 / AI_REPLY_LLAMA_SERVER
+model_path = ""           # 本机 .gguf 路径，支持 /local use <id|路径> 切换
+devices = []              # 来自 --list-devices，如 ["CUDA0"]；["none"]=纯 CPU
+n_gpu_layers = -1         # -1=all，0=CPU
+ctx_size = 8192
+flash_attn = true
+thinking = true
+reasoning_budget = 4096   # 0=关闭思考，-1=不限
+port = 8080
+auto_start = true
+startup_timeout_secs = 180

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 本机大模型档位卡片：名称 + 适配标签、规格与状态、下载进度、下载/使用/删除按钮 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/QqCard">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/QqSectionTitle"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginBottom="0dp"
+            android:ellipsize="end"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/fitTag"
+            style="@style/QqMiniTag" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/detail"
+        style="@style/QqMuted"
+        android:layout_width="match_parent"
+        android:paddingTop="@dimen/gap_4" />
+
+    <TextView
+        android:id="@+id/status"
+        style="@style/QqMuted"
+        android:layout_width="match_parent"
+        android:paddingTop="@dimen/gap_4" />
+
+    <ProgressBar
+        android:id="@+id/progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginTop="@dimen/gap_8"
+        android:max="100"
+        android:progressBackgroundTint="@color/qq_line"
+        android:progressTint="?attr/mcAccent"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/gap_10"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAction"
+            style="@style/QqWideButton.Secondary"
+            android:layout_width="0dp"
+            android:layout_weight="1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnUse"
+            style="@style/QqWideButton.Secondary"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginStart="@dimen/gap_8" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDelete"
+            style="@style/QqWideButton.Secondary"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginStart="@dimen/gap_8" />
+    </LinearLayout>
+</LinearLayout>

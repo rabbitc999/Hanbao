@@ -1,0 +1,71 @@
+[package]
+name = "hanbao-cli"
+version = "0.1.0"
+edition = "2021"
+description = "CLI AI chat with Lua plugins — Rust core, OpenAI-compatible API, pluggable hooks and tools"
+license = "MIT"
+
+[lib]
+name = "companion_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hanbao-cli"
+path = "src/main.rs"
+
+[dependencies]
+# Lua 运行时：vendored 自带 Lua 5.4 源码，Windows 上不依赖外部 DLL；send 让每实例可跨任务持有。
+mlua = { version = "0.10", features = ["lua54", "vendored", "serialize", "send"] }
+# 异步运行时 + HTTP：chat 流式输出、插件网络与本地 API / QQ 共用。
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "io-util", "io-std", "sync", "net", "signal", "process", "fs"] }
+reqwest = { version = "0.12", features = ["json", "stream"] }
+futures = "0.3"
+# 配置 / 序列化。
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+# CLI 参数与错误处理。
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+thiserror = "2"
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "6"
+# 行编辑：历史 + 方向键（纯 Rust，无系统依赖）。
+rustyline = "15"
+# 本地 HTTP/WS API（给 GUI）。
+axum = { version = "0.7", features = ["ws"] }
+# QQ 协议 WebSocket 客户端。
+tokio-tungstenite = { version = "0.24", features = ["native-tls"] }
+# SVG → PNG 栅格化（纯 Rust）。
+resvg = "0.45"
+# JPEG 编码（QQ / 微信发图统一 JPG，白底压平透明通道）。
+jpeg-encoder = "0.6"
+# 入站图片解码 / EXIF 方向校正 / 长图切片与压缩（与手机端 LongImageSlicer 参数对齐）。
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+# 目录 hash / 小文件上传 / msg_seq。
+sha2 = "0.10"
+base64 = "0.22"
+rand = "0.8"
+# 扫码绑定：AES-256-GCM 解密 QQ 返回的 AppSecret + 终端二维码渲染。
+aes-gcm = "0.10"
+qrcode = { version = "0.14", default-features = false }
+# 微信 CDN 图片 AES-128-ECB 解密。
+aes = "0.8"
+# 入站附件下载（URL 校验 / 媒体类型）。
+url = "2"
+# Windows 后台服务的系统托盘图标：点击直达浏览器管理台，菜单可退出服务。
+# 仅 Windows 编译，Linux/macOS 的托盘无 GUI 依赖负担；tray-icon 自带消息线程，不需要 tao 事件循环。
+[target.'cfg(target_os = "windows")'.dependencies]
+tray-icon = "0.27"
+# 托盘图标用 RGBA 像素直接建 HICON（Windows LoadImageW 从 PNG 文件加载图标会失败）。
+png = "0.18"
+# 托盘专属 Win32 消息循环（tray-icon 只建窗口，不 pump 消息；与 tray-icon 共用 0.61）。
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_System_Threading"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1

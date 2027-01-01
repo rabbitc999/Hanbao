@@ -1,0 +1,89 @@
+package com.rabbitc.hanbao.core.export
+
+import com.rabbitc.hanbao.core.data.db.MessageEntity
+import com.rabbitc.hanbao.core.relation.RelationDirective
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * 把一段会话导出成纯文本 / Markdown。
+ *
+ * 文档口径（§2.5）：**导出是渲染层的行为，不是内容层的行为**。所以模型从不产出文件，
+ * 它只负责说话；想留一份由客户端把 `messages` 表渲染成 txt / md。这样模型不会开始
+ * 幻想文件名，导出格式也能随时加。
+ *
+ * 关系哨兵（`<<REL:...>>`）必须剥掉：它是客户端协议，导出给人看的文本里不该出现。
+ * 插件使用记录（role=tool）也一并导出，发言人格写插件，便于对照数据排查。
+ */
+object ConversationExporter {
+
+    /** 导出文本里的一行：时间、发言人与正文。 */
+    data class Line(val time: Long, val speaker: String, val text: String)
+
+    /**
+     * @param messages 按时间正序的消息（含 system 提示行）
+     * @param companionName 角色名，非 user 的消息都归到这个名字下
+     * @param userName 导出文件里我显示成什么（默认我）
+     */
+    fun lines(
+        messages: List<MessageEntity>,
+        companionName: String,
+        userName: String = "我",
+    ): List<Line> = messages.mapNotNull { m ->
+        val text = bodyOf(m)
+        if (text.isEmpty() && m.attachmentIds.isBlank()) return@mapNotNull null
+        Line(
+            time = m.createdAt,
+            speaker = when (m.role) {
+                "user" -> userName
+                MessageEntity.ROLE_TOOL -> "插件"
+                else -> companionName
+            },
+            text = if (text.isEmpty()) "[附件]" else text,
+        )
+    }
+
+    /** 正文：AI 消息要剥掉关系哨兵，其余原样。 */
+    private fun bodyOf(message: MessageEntity): String = when (message.role) {
+        "assistant" -> RelationDirective.parseAndStrip(message.content).first
+        else -> message.content
+    }.trim()
+
+
+    /** 纯文本：`[2026-12-06 15:30] 小雪：在呢`。 */
+    fun toText(lines: List<Line>, title: String = ""): String {
+        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA)
+        val sb = StringBuilder()
+        if (title.isNotBlank()) sb.append(title).append("\n\n")
+        lines.forEach { line ->
+            sb.append("[").append(fmt.format(Date(line.time))).append("] ")
+                .append(line.speaker).append("：").append(line.text).append("\n")
+        }
+        return sb.toString().trim()
+    }
+
+    /** Markdown：导出给别的工具看时更舒服（一行一条，粗体是发言人）。 */
+    fun toMarkdown(lines: List<Line>, title: String = ""): String {
+        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA)
+        val sb = StringBuilder()
+        if (title.isNotBlank()) sb.append("# ").append(title).append("\n\n")
+        lines.forEach { line ->
+            sb.append("**").append(line.speaker).append("** · ")
+                .append(fmt.format(Date(line.time))).append("\n\n")
+                .append(line.text).append("\n\n")
+        }
+        return sb.toString().trim()
+    }
+
+    /**
+     * 文件名：`小雪-20261206-1530.md`。
+     *
+     * 用角色名开头，用户导出几个人的会话后不用一个个点开看是谁。
+     */
+    fun fileName(companionName: String, at: Long = System.currentTimeMillis(), ext: String = "md"): String {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.CHINA).format(Date(at))
+        val safe = companionName.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_").ifBlank { "会话" }
+        return "$safe-$stamp.$ext"
+    }
+}

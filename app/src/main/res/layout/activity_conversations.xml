@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 消息页（唯一首页）：标题栏 + 搜索 + 对话列表。
+     标题栏右侧依次是收藏信息和＋；底栏只留信息 / 联系人 / 设置三个根入口。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/mcHead">
+
+    <LinearLayout
+        android:id="@+id/headBar"
+        style="@style/QqHeadBar">
+
+        <TextView
+            style="@style/QqHeadTitle"
+            android:layout_height="@dimen/head_icon_size"
+            android:layout_width="wrap_content"
+            android:gravity="center_vertical"
+            android:text="信息" />
+
+        <!-- 收藏信息收在＋旁边，作为二级页入口；底栏不再占一格 -->
+        <ImageButton
+            android:id="@+id/btnFavorites"
+            style="@style/QqHeadIconButton"
+            android:contentDescription="收藏信息"
+            android:src="@drawable/ic_folder_heart" />
+
+        <ImageButton
+            android:id="@+id/btnAdd"
+            style="@style/QqHeadIconButton"
+            android:contentDescription="创建角色"
+            android:src="@drawable/ic_add" />
+    </LinearLayout>
+
+    <!-- 搜索条：配色跟着有没有置顶会话走（见 ConversationListFragment.applySearchStyle）
+         - 有置顶：外层浅灰、输入框白色（和置顶行的浅灰底色接上）
+         - 无置顶：外层白色、输入框浅灰（不然一条灰带横在白列表上很突兀） -->
+    <LinearLayout
+        android:id="@+id/searchBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/qq_field"
+        android:paddingStart="@dimen/gap_16"
+        android:paddingTop="@dimen/gap_8"
+        android:paddingEnd="@dimen/gap_16"
+        android:paddingBottom="@dimen/gap_6">
+
+        <LinearLayout
+            android:id="@+id/searchBox"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/search_height"
+            android:background="@drawable/bg_search_white"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/gap_12"
+            android:paddingEnd="@dimen/gap_12">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_search"
+                android:tint="@color/qq_muted" />
+
+            <EditText
+                android:id="@+id/searchInput"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="@dimen/gap_6"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="搜索角色"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLines="1"
+                android:textColor="@color/qq_text"
+                android:textColorHint="@color/qq_muted"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:background="@color/qq_card"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/qq_card"
+            android:scrollbars="none" />
+
+        <!-- 空态：没有任何角色时，给一条不用自己想人设的懒人路——
+             示例角色是写好的人，加完立刻能聊，比让新用户面对空白输入框强。 -->
+        <LinearLayout
+            android:id="@+id/emptyBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="@dimen/gap_24"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/emptyHint"
+                style="@style/QqMuted"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="还没有角色，点右上角＋创建" />
+
+            <Button
+                android:id="@+id/btnAddSamples"
+                style="@style/QqWideButton.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_marginTop="@dimen/gap_16"
+                android:minWidth="180dp"
+                android:text="添加示例角色（6个）" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <include
+        android:id="@+id/bottomNav"
+        layout="@layout/view_bottom_nav" />
+</LinearLayout>

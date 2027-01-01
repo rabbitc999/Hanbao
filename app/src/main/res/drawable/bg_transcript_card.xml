@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 语音气泡下方展开的转写卡片：纯圆角白卡，不画气泡尾巴。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/qq_card" />
+    <corners android:radius="10dp" />
+</shape>

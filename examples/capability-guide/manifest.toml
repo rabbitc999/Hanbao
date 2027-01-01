@@ -1,0 +1,32 @@
+# 插件清单（示例）：字段口径与 Android/CLI 宿主一致，详细文档见 doc/03-插件开发.md
+
+# ---- 基本信息 ----
+# 插件唯一标识（字母数字/-/_，与目录名一致）
+id = "capability-guide"
+# 插件列表显示名称
+name = "工具能力提示"
+# 展示用作者名
+author = "小兔糖糖_OvO"
+# 命名空间：同名包用 authorId.pluginId 区分
+authorId = "rabbitc"
+# 语义化版本，用于依赖比较与升级提示
+version = "1.0.0"
+# 许可证名或 SPDX 标识（如 MIT、Apache-2.0），空串表示未声明
+license = "MIT"
+
+# 插件协议版本（当前宿主为 1）
+apiVersion = 1
+
+# ---- 能力声明 ----
+# "prompt" 注入上下文，"tool" 注册函数调用，可同时声明
+kind = ["prompt"]
+# 权限白名单：本示例纯声明式提示词，不需要任何 host_* 权限
+permissions = []
+
+# ---- 文件与设置 ----
+# 声明式提示词片段，无需 Lua on_prompt 即可注入动态区
+promptText = "你有能力真正完成下面的事，**必须调用对应工具，不要只在文字里描述或推脱**：\n- 用户提出的事在工具简表里有对应工具 → 直接调那个工具。\n只要用户明确提出了这类请求，就直接调用工具（参数不确定先用 load_skill 看用法）；**绝对不要用文字假装完成，也不要说你没这个能力**。"
+# 入口脚本：debug 为 main.lua，release 构建改写为 main.luac
+entry = "main.lua"
+# 插件详情页展示的介绍文件
+readme = "README.md"

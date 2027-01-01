@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动 / 引导页插画底：浅主色圆形渐变光晕。
+     颜色来自当前 Activity overlay：启动页套聊天背景对应的 overlay，其他页套主题配色 overlay。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:angle="270"
+        android:endColor="@android:color/transparent"
+        android:startColor="?attr/mcAccentSoft" />
+</shape>

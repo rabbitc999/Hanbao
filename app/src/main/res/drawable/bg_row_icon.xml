@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设置页一行一张卡左侧的图标底块：浅主色圆角方块，图标用深主色。
+     和我的信息分享这些行同一套观感（参考 MetroAndroid 的 drawer row icon）。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="?attr/mcAccentSoft" />
+    <corners android:radius="12dp" />
+</shape>

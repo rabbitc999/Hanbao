@@ -1,0 +1,154 @@
+# 插件清单：字段口径与 Android/CLI 宿主一致，详细文档见 doc/03-插件开发.md
+
+# ---- 基本信息 ----
+# 插件唯一标识（字母数字/-/_，与目录名一致）
+id = "travel-buddy"
+# 插件列表显示名称
+name = "出行服务"
+# 展示用作者名
+author = "小兔糖糖_OvO"
+# 命名空间：同名包用 authorId.pluginId 区分
+authorId = "rabbitc"
+# 语义化版本，用于依赖比较与升级提示
+version = "2.1.0"
+# 许可证名或 SPDX 标识（如 MIT、Apache-2.0），空串表示未声明
+license = "MIT"
+
+# 插件协议版本（当前宿主为 1）
+apiVersion = 1
+
+# ---- 文件与设置 ----
+# 给模型看的技能文档组：SKILL.md 为共享规则，SKILL.<工具名>.md 在 load_skill 时按工具按需加载
+skill = ["SKILL.md", "SKILL.amap_route.md", "SKILL.metro_route.md", "SKILL.metro_info.md", "SKILL.city_weather.md"]
+# 入口脚本：debug 为 main.lua，release 构建改写为 main.luac
+entry = "main.lua"
+# 插件详情页展示的介绍文件
+readme = "README.md"
+
+# ---- 能力声明 ----
+# "prompt" 注入上下文，"tool" 注册函数调用，可同时声明
+kind = ["prompt", "tool"]
+# 事件钩子：on_prompt 注入位置与天气，on_timer 定时刷新天气；高德/地铁/天气工具不靠对话唤醒
+hooks = ["on_prompt", "on_timer"]
+# 工具名列表，main.lua 需导出同名 spec()/handle_tool() 或全局函数
+tools = ["amap_route", "metro_route", "metro_info", "city_weather"]
+# 权限白名单：location / storage / secret / network:<host> / open_uri:<scheme> / ui:webview 画布页
+permissions = ["location", "secret", "storage", "ui:webview", "network:restapi.amap.com", "network:nominatim.openstreetmap.org", "network:api.open-meteo.com", "network:geocoding-api.open-meteo.com", "open_uri:amapuri"]
+
+# ---- 定时唤醒声明：interval_minutes 最小 15 分钟 ----
+[[timers]]
+# 定时器标识：位置天气的 on_timer 按它触发
+id = "weather"
+interval_minutes = 30
+
+# ---- 设置分组：section 为一级标题，items 为具体设置项 ----
+[[settings]]
+section = "高德服务"
+
+# ---- 设置项：key / type / default / label / options ----
+[[settings.items]]
+key = "amap_key"
+type = "secret"
+default = ""
+label = "高德 Web 服务 Key"
+
+# ---- 设置项：key / type / default / label / options ----
+[[settings.items]]
+key = "default_mode"
+type = "choice"
+default = "driving"
+label = "路线默认方式"
+options = ["驾车|driving", "步行|walking", "骑行|bicycling", "公交|transit"]
+
+# ---- 设置项：key / type / default / label / options ----
+[[settings.items]]
+key = "default_city"
+type = "text"
+default = "北京"
+label = "公交默认城市"
+
+# ---- 设置分组：section 为一级标题，items 为具体设置项 ----
+[[settings]]
+section = "路线结果"
+
+# ---- 设置项：key / type / default / label / options ----
+[[settings.items]]
+key = "open_in_amap"
+type = "bool"
+default = "false"
+label = "同时在地图 App 打开"
+
+# ---- 设置项：key / type / default / label / options ----
+[[settings.items]]
+key = "detail"
+type = "bool"
+default = "true"
+label = "返回换乘 / 路段详情"
+
+# ---- 设置分组：section 为一级标题，items 为具体设置项 ----
+[[settings]]
+section = "地铁规划偏好"
+
+# ---- 设置项：key / type / default / label / options ----
+[[settings.items]]
+key = "city"
+type = "choice"
+default = "自动"
+label = "默认城市"
+options = ["自动", "北京", "上海", "广州", "深圳", "南京", "合肥", "天津", "徐州", "成都", "苏州", "郑州", "重庆"]
+
+# ---- 设置项：key / type / default / label / options ----
+[[settings.items]]
+key = "prefer"
+type = "choice"
+default = "时间最短"
+label = "规划偏好"
+options = ["时间最短", "换乘最少", "距离最短"]
+
+# ---- 设置项：key / type / default / label / options ----
+[[settings.items]]
+key = "depart_time"
+type = "text"
+default = ""
+label = "发车时刻"
+
+# ---- 设置分组：section 为一级标题，items 为具体设置项 ----
+[[settings]]
+section = "GPS 与地址"
+
+# ---- 设置项：key / type / default / label / options ----
+[[settings.items]]
+key = "use_current_as_start"
+type = "bool"
+default = "false"
+label = "缺省用 GPS 最近站作为起点"
+
+# ---- 设置项：key / type / default / label / options ----
+[[settings.items]]
+key = "nearest_radius_m"
+type = "number"
+default = "3000"
+label = "最近站搜索半径（米）"
+
+# ---- 设置项：key / type / default / label / options ----
+[[settings.items]]
+key = "use_amap_address"
+type = "bool"
+default = "false"
+label = "反查最近站坐标的详细地址"
+
+# ---- 聊天加号面板入口：point=chat_more 时显示 ----
+[[ui]]
+point = "chat_more"
+label = "出行"
+icon = "icon.svg"
+
+# ---- 点击入口直接执行的开局工具与参数：打开画布页 ----
+[ui.launch]
+tool = "amap_route"
+args = "{\"action\":\"panel\"}"
+title = "出行服务"
+
+# ---- HTML 画布入口（单文件内联）----
+[webview]
+entry = "web/index.html"

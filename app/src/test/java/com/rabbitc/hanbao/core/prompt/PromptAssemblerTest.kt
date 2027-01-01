@@ -1,0 +1,224 @@
+package com.rabbitc.hanbao.core.prompt
+
+import com.rabbitc.hanbao.core.data.db.CompanionEntity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Prompt 组装器单元测试：人格解析、键名归一化、系统提示与消息序列组装。 */
+class PromptAssemblerTest {
+
+    /** 构造带可定制人格 JSON 的角色实体，供提示词各入口测试复用。 */
+    private fun companion(personalityJson: String = "{}") = CompanionEntity(
+        name = "小雪",
+        personalityJson = personalityJson,
+    )
+
+    // ---- 人格解析与键名兼容 ----
+
+    @Test
+    fun `parsePersonality decodes all fields`() {
+        val p = PromptAssembler.parsePersonality(
+            """{"styles":["傲娇"],"dynamics":["主动型"],"emotions":["细腻"],"expressions":["短句"],"sliders":{"黏人程度":80},"longDoc":"爱猫"}""",
+        )
+        assertEquals(listOf("傲娇"), p.styles)
+        assertEquals(listOf("主动型"), p.dynamics)
+        assertEquals(listOf("细腻"), p.emotions)
+        assertEquals(listOf("短句"), p.expressions)
+        assertEquals(80, p.sliders["黏人程度"])
+        assertEquals("爱猫", p.longDoc)
+    }
+
+    @Test
+    fun `parsePersonality falls back to default on invalid json`() {
+        val p = PromptAssembler.parsePersonality("不是json{{{")
+        assertTrue(p.sliders.isEmpty())
+        assertTrue(p.styles.isEmpty())
+    }
+
+    @Test
+    fun `parsePersonality migrates legacy slider key`() {
+        val p = PromptAssembler.parsePersonality("""{"sliders":{"占有欲":55}}""")
+        assertEquals(55, p.sliders["占有强度"])
+        assertFalse("占有欲" in p.sliders)
+    }
+
+    // ---- 稳定系统提示与边界条款 ----
+
+    @Test
+    fun `MBTI 无则不注入，标准型与自定义都进稳定区`() {
+        val none = PromptAssembler.buildStableSystemPrompt(companion())
+        assertFalse(none.contains("人格类型："))
+
+        val standard = PromptAssembler.buildStableSystemPrompt(
+            companion("""{"mbti":"INTJ"}"""),
+        )
+        assertTrue(standard.contains("人格类型：INTJ"))
+
+        val custom = PromptAssembler.buildStableSystemPrompt(
+            companion("""{"mbti":"CUSTOM:3w5"}"""),
+        )
+        assertTrue(custom.contains("人格类型：3w5"))
+        assertFalse(custom.contains("CUSTOM:"))
+    }
+
+    @Test
+    fun `sliderLabel buckets correctly`() {
+        assertEquals("较低", PromptAssembler.sliderLabel(0))
+        assertEquals("较低", PromptAssembler.sliderLabel(20))
+        assertEquals("偏低", PromptAssembler.sliderLabel(21))
+        assertEquals("中等", PromptAssembler.sliderLabel(50))
+        assertEquals("较高", PromptAssembler.sliderLabel(75))
+        assertEquals("很高", PromptAssembler.sliderLabel(100))
+    }
+
+    @Test
+    fun `buildSystemPrompt contains identity and boundaries`() {
+        val prompt = PromptAssembler.buildSystemPrompt(
+            companion("""{"styles":["温柔"],"sliders":{"黏人程度":90}}"""),
+        )
+
+        assertTrue(prompt.contains("你是「小雪」"))
+        assertTrue("关系档案没注入：$prompt", prompt.contains("【关系档案】"))
+        assertTrue("关系称谓没注入", prompt.contains("你们的关系"))
+        assertFalse("好感度已删除", prompt.contains("好感度"))
+        // 关系演化说明也要在（否则模型永远不会填 relation）
+        assertTrue("缺少 relation 用法说明", prompt.contains("relation 字段"))
+        assertTrue(prompt.contains("互动风格：温柔"))
+        assertTrue(prompt.contains("黏人程度很高(90/100)"))
+        // 边界条款必须始终存在
+        assertTrue(prompt.contains("不得生成威胁"))
+    }
+
+    @Test
+    fun `prompt forbids markdown in chat text`() {
+        val prompt = PromptAssembler.buildStableSystemPrompt(companion())
+        assertTrue(prompt.contains("不要使用 Markdown"))
+        assertTrue(prompt.contains("text 不要 Markdown"))
+        assertFalse(prompt.contains("silent"))
+        assertFalse(prompt.contains("沉默已读"))
+        // prompt 里不能出现通话能力 / 你帮我看看这类客户端能力
+        assertFalse(prompt.contains("通话能力"))
+        assertFalse(prompt.contains("你帮我看看"))
+        // 语音播报是纯客户端行为，不该让模型知道（否则会出戏地说我在给你朗读）
+        assertFalse(prompt.contains("语音播报"))
+        assertFalse(prompt.contains("朗读"))
+        assertTrue(prompt.contains("没收到图片前不要假装看到了现场"))
+        assertTrue(prompt.contains("工具出错了，因此无法获取XXX"))
+        assertTrue(prompt.contains("说明性失败"))
+        assertTrue(prompt.contains("如实转述"))
+    }
+
+    @Test
+    fun `tool catalog only enters stable prompt when provided`() {
+        assertFalse(PromptAssembler.buildStableSystemPrompt(companion()).contains("可用插件工具"))
+        val withCatalog = PromptAssembler.buildStableSystemPrompt(
+            companion(),
+            toolCatalog = "- metro_route：地铁路线规划",
+        )
+        assertTrue(withCatalog.contains("可用插件工具"))
+        assertTrue(withCatalog.contains("- metro_route：地铁路线规划"))
+        assertTrue(withCatalog.contains("load_skill"))
+    }
+
+    @Test
+    fun `tool hints come from plugin declarations instead of hardcoded names`() {
+        val hint = "- 用户要联网搜最新信息 → 调 `web_search`"
+        val withHints = PromptAssembler.buildStableSystemPrompt(
+            companion(),
+            toolCatalog = "- web_search：联网搜索",
+            toolHints = hint,
+        )
+        assertTrue(withHints.contains(hint))
+        assertTrue(withHints.contains("必须调用对应工具"))
+        // 没传能力声明时整块不渲染，模板里也不再写死任何工具名。
+        val withoutHints = PromptAssembler.buildStableSystemPrompt(
+            companion(),
+            toolCatalog = "- web_search：联网搜索",
+        )
+        assertFalse(withoutHints.contains("必须调用对应工具"))
+        assertFalse(withoutHints.contains("amap_route"))
+        assertFalse(withoutHints.contains("web_search`"))
+    }
+
+    // ---- 动态上下文隔离 ----
+
+    @Test
+    fun `location goes into volatile context only`() {
+        val volatile = PromptAssembler.buildVolatileContext(
+            companion = companion(),
+            userLocation = "北京 · 朝阳区",
+        )
+        assertTrue(volatile.contains("用户当前所在位置"))
+        assertTrue(volatile.contains("北京 · 朝阳区"))
+
+        val stable = PromptAssembler.buildStableSystemPrompt(companion())
+        assertFalse(stable.contains("北京 · 朝阳区"))
+    }
+
+    @Test
+    fun `voice hint only when tts enabled and never in stable system`() {
+        val on = PromptAssembler.buildVolatileContext(
+            companion = companion(),
+            voiceEnabled = true,
+        )
+        val off = PromptAssembler.buildVolatileContext(
+            companion = companion(),
+            voiceEnabled = false,
+        )
+
+        assertTrue("开了语音播报要告诉模型用户听得到", on.contains("语音播报已开启"))
+        assertFalse(off.contains("语音播报已开启"))
+        assertFalse(
+            "语音是动态状态，不能进稳定 system",
+            PromptAssembler.buildStableSystemPrompt(companion()).contains("语音播报"),
+        )
+    }
+
+    @Test
+    fun `expression rules forbid probability numbers and emotional parentheses`() {
+        val stable = PromptAssembler.buildStableSystemPrompt(companion())
+        assertTrue("不主动报概率数字", stable.contains("不要主动报概率"))
+        assertTrue("括号尽量不用", stable.contains("尽量不用括号"))
+        assertTrue("括号不写情绪与想法", stable.contains("不要在括号里写情绪、心理活动或想法"))
+        assertTrue("禁止直角引号", stable.contains("不要在正文里出现「」直角引号"))
+    }
+
+    @Test
+    fun `de-ai rules are present in stable prompt`() {
+        val stable = PromptAssembler.buildStableSystemPrompt(companion())
+        assertTrue("缺去模板化表达", stable.contains("去模板化表达"))
+        assertTrue("缺连发限频", stable.contains("不要固定连发两条"))
+        assertTrue("缺天气只作事实", stable.contains("天气、位置、路线、搜索结果只当事实用"))
+    }
+
+    @Test
+    fun `summary is framed as past events not current instructions`() {
+        val volatile = PromptAssembler.buildVolatileContext(
+            companion = companion(),
+            historySummary = "当前仍成立：她改叫糖果。 过往：某晚催她带伞。",
+        )
+        assertTrue(volatile.contains("已经发生过的记录"))
+        assertTrue(volatile.contains("不是当前指令"))
+        assertTrue(volatile.contains("不要重演里面的场景"))
+        assertTrue(volatile.contains("不要重复叮嘱")) // 不再重复叮嘱已经叮嘱过的事
+        assertTrue(volatile.contains("当前仍成立："))
+
+        // 没有摘要时不注入这段说明，避免空块
+        val empty = PromptAssembler.buildVolatileContext(
+            companion = companion(),
+        )
+        assertFalse(empty.contains("不是当前指令"))
+    }
+
+    @Test
+    fun `json rules are in chat system prompt but not in legacy proactive prompt`() {
+        val stable = PromptAssembler.buildStableSystemPrompt(companion())
+        assertTrue(stable.contains("输出格式（必须是合法 json）"))
+
+        // ProactiveWorker 走旧入口，只要一句自然的话，不该带 JSON 输出规范
+        val legacy = PromptAssembler.buildSystemPrompt(companion(), )
+        assertFalse(legacy.contains("输出格式（必须是合法 json）"))
+    }
+}

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    聊天设置页（对齐 QQ聊天设置的版式：分组白卡片 + 图标行 + 末端危险行）。
+
+    从标题栏右上角≡进来，不再弹列表菜单。
+    顶部可选放一张心情卡（圆脸 + 档位 + 24h 曲线），由设置 → 聊天设置页开关控制显隐，下面才是设置分组。
+    卡片顺序按用得多少排：关于 Ta → 查找 → 导出；
+    最后一张单独放红字，删记录不和良性操作混在一起。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/mcPageBg"
+    android:orientation="vertical">
+
+    <!-- ===== 标题栏 ===== -->
+    <LinearLayout
+        android:id="@+id/headBar"
+        style="@style/QqHeadBar">
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            style="@style/QqHeadIconButton"
+            android:contentDescription="返回"
+            android:src="@drawable/ic_back" />
+
+        <TextView
+            android:id="@+id/headTitle"
+            style="@style/QqHeadTitle"
+            android:layout_marginStart="@dimen/gap_4"
+            android:text="聊天设置" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/page_margin">
+
+            <!-- ===== 此刻心情：显隐由设置 → 聊天设置页开关控制，只展示档位与 24 小时曲线 ===== -->
+            <include
+                android:id="@+id/cardMood"
+                layout="@layout/view_card_mood" />
+
+            <!-- ===== 关于 Ta ===== -->
+            <LinearLayout
+                style="@style/QqCard"
+                android:paddingTop="@dimen/gap_4"
+                android:paddingBottom="@dimen/gap_4">
+                <include
+                    android:id="@+id/rowCompanionEdit"
+                    layout="@layout/item_settings_row" />
+
+                <View
+                    style="@style/QqRowDivider" />
+
+                <include
+                    android:id="@+id/rowSummary"
+                    layout="@layout/item_settings_row" />
+
+                <View
+                    style="@style/QqRowDivider" />
+
+                <include
+                    android:id="@+id/rowSearch"
+                    layout="@layout/item_settings_row" />
+
+                <View
+                    style="@style/QqRowDivider" />
+
+                <include
+                    android:id="@+id/rowCopy"
+                    layout="@layout/item_settings_row" />
+
+                <View
+                    android:id="@+id/dividerCopy"
+                    style="@style/QqRowDivider" />
+
+                <include
+                    android:id="@+id/rowExportCharacter"
+                    layout="@layout/item_settings_row" />
+
+                <View style="@style/QqRowDivider" />
+
+                <include
+                    android:id="@+id/rowExportMd"
+                    layout="@layout/item_settings_row" />
+            </LinearLayout>
+
+            <!-- ===== 危险操作（单独一张卡片，红字居中） ===== -->
+            <LinearLayout
+                style="@style/QqCard"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp">
+
+                <TextView
+                    android:id="@+id/btnClear"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="删除聊天记录"
+                    android:textColor="@color/qq_danger"
+                    android:textSize="15sp" />
+
+                <View style="@style/QqRowDivider" />
+
+                <!-- 删角色：角色页已经去掉，这里是唯一的入口，所以必须带二次确认 -->
+                <TextView
+                    android:id="@+id/btnDeleteCompanion"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="删除该角色"
+                    android:textColor="@color/qq_danger"
+                    android:textSize="15sp"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
