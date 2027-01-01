@@ -45,7 +45,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * 角色 AI 设置页：从角色编辑页拆出的独立二级页，只管大脑、耳朵、嘴巴与记忆压缩思考。
  *
  * 为什么单独成页：角色编辑页同时承载基本信息、性格与关系，再把十几组服务芯片与音色
- * 铺在同一屏会让表单过长，也给「换模型 / 换音色」这类高频操作带来滚动成本。
+ * 铺在同一屏会让表单过长，也给换模型 / 换音色这类高频操作带来滚动成本。
  *
  * 保存边界：改动即存，只更新 [CompanionEntity] 的 AI 列与 `personalityJson` 里的
  * [ChatSummarySettings.JSON_KEY_THINKING] / [PersonaSettings.KEY_MOUTH_VOICE] 两键，
