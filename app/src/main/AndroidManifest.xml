@@ -147,7 +147,7 @@
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- 角色 AI 设置：从角色编辑页拆出的大脑 / 耳朵 / 嘴巴 / 音色设置 -->
+        <!-- 伙伴能力设置：从角色编辑页拆出的大脑 / 耳朵 / 嘴巴 / 音色设置 -->
         <activity
             android:name=".ui.companion.CompanionAiSettingsActivity"
             android:exported="false"

@@ -491,7 +491,7 @@ OpenAI 兼容端点使用**独立端口**，默认 `http://<PC-IP>:8894`（`[ope
   - ASR 支持 `openai_transcriptions`（OpenAI / 智谱 GLM / MiniMax / 硅基流动）、`deepseek_tools`（只上传 `file`）、`dashscope_audio`（JSON + Base64 Data URI，响应 `output.text` 归一），统一返回 `{"text": "..."}`。
   - TTS 支持 `openai_speech`（OpenAI / 智谱 GLM / 硅基流动）、`deepseek_tools`（`text` / `voice_id` / `format = wav`）、`dashscope_tts`（安全下载临时音频链接）、`minimax_t2a`（解析 `data.audio` hex MP3）、`elevenlabs_tts`（`xi-api-key` 鉴权与路径音色）；上游音色以 `[relay.tts].voice` 为准，响应按实际格式返回 WAV 或 MP3 并由 `Content-Type` 告知手机端。
 - `[relay.local_asr]` / `[relay.local_tts]` 启用本机离线语音：SenseVoice int8 与 Kokoro / VITS 通过 `sherpa-onnx` C API 在进程内加载 ONNX Runtime，模型常驻复用，不启动 Python 解释器、不联网。模型与词表路径支持绝对路径，也可相对工作目录填写以让部署目录自包含；`[relay].sherpa_lib_dir` 可显式指定 `sherpa-onnx-c-api.dll` 与 `onnxruntime.dll` 所在目录，留空时依次探测环境变量 `SHERPA_ONNX_LIB_DIR`、本机 Python 包中的 `lib` 目录、可执行文件所在目录与当前目录。
-- 语音音色清单 `GET /relay/audio/models`：只回脱敏后的模型名、音频格式与可选音色（本机 Kokoro 中文音色带 sid，在线模式按上游协议公开音色表或 `[relay.tts].voices` 白名单）；手机端角色智能设置页据此自动铺音色芯片。手机端音色有误时在发请求前回退 `[relay.tts].voice` 或本机默认音色；上游一旦报错，按原状态码与脱敏错误体直接转回手机，不做重试掩盖。
+- 语音音色清单 `GET /relay/audio/models`：只回脱敏后的模型名、音频格式与可选音色（本机 Kokoro 中文音色带 sid，在线模式按上游协议公开音色表或 `[relay.tts].voices` 白名单）；手机端伙伴能力设置页据此自动铺音色芯片。手机端音色有误时在发请求前回退 `[relay.tts].voice` 或本机默认音色；上游一旦报错，按原状态码与脱敏错误体直接转回手机，不做重试掩盖。
 - 安全边界：上游地址只允许 https 或本机回环 http，拒绝带凭证、占位符与局域网明文字段；手机端只放行可信局域网 http 中转，文件识别仍保持 fail-closed；上游错误按原状态码透传且错误体脱敏，响应头不回显。
 
 ### Linux 常驻（systemd）

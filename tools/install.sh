@@ -14,7 +14,7 @@
 #   tools/install.sh --log               # 装完清一次 logcat 并跟本应用进程日志（Ctrl-C 退出）
 #   tools/install.sh -h                  # 显示本帮助
 #
-# 语音识别走角色耳朵选定的在线 AI 服务（非流式），不暂存本地权重。
+# 语音识别走角色耳朵选定的在线服务商（非流式），不暂存本地权重。
 #
 # 构建链步骤（别漏步）：
 #   1. android-lua/build.sh        交叉编译 Rust/mlua 引擎 → app/src/main/jniLibs/<abi>/*.so

@@ -17,7 +17,7 @@
       .\tools\install.ps1 -Log                  # 装完清一次 logcat 并跟本应用进程日志（Ctrl-C 退出）
       .\tools\install.ps1 -Help                 # 显示本帮助
 
-    默认带全部插件；语音识别走角色耳朵选定的在线 AI 服务（非流式），不暂存本地权重。
+    默认带全部插件；语音识别走角色耳朵选定的在线服务商（非流式），不暂存本地权重。
     需要只装默认插件时传 -DefaultPlugin 或 --no-all-plugin。
 
     也接受 install.sh 的 GNU 风格参数（--release / --build-only / --no-prebuild /

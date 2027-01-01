@@ -54,7 +54,7 @@ import kotlinx.serialization.json.Json
  * 角色创建 / 编辑页。
  *
  * 这是一个长表单（基础信息 + 角色定位与能力 + 军师设定 + 性格 + 文字扮演资料 + 关系 +
- * 提示词增强与 AI 设置入口），模型与音色等 AI 设置已拆到 [CompanionAiSettingsActivity]，
+ * 提示词增强与 伙伴能力设置入口），模型与音色等 伙伴能力设置已拆到 [CompanionAiSettingsActivity]，
  * 放在独立 Activity 里整屏滚动，不设保存按钮：已有角色改动任意输入或选项即自动落库；
  * 新建角色只在退出本 Activity 时一次性创建（填完名字不会提前建库），
  * 列表页由 Room 的 Flow 自动刷新，无需回调。
@@ -87,7 +87,7 @@ class CompanionEditActivity : AppCompatActivity() {
     ) {
         save()
     }
-    /** 本次返回是否来自 AI 设置页；置位后需要从数据库重新读回 AI 字段，防止旧草稿覆盖。 */
+    /** 本次返回是否来自 伙伴能力设置页；置位后需要从数据库重新读回 AI 字段，防止旧草稿覆盖。 */
     private var aiSettingsReturned = false
 
     private val styles = mutableSetOf<String>()
@@ -118,7 +118,7 @@ class CompanionEditActivity : AppCompatActivity() {
      * 控件在 [CompanionAiSettingsActivity]，本页只负责随人格草稿一起回写、不被旧值覆盖。
      */
     private var summaryThinking: Boolean = ChatSummarySettings.DEFAULT_THINKING
-    /** 角色嘴巴音色镜像：控件在 AI 设置页，本页随人格草稿原样回写，避免重编 JSON 时抹掉。 */
+    /** 角色嘴巴音色镜像：控件在 伙伴能力设置页，本页随人格草稿原样回写，避免重编 JSON 时抹掉。 */
     private var mouthVoice: String = ""
 
     // ---- 角色定位、能力开关与军师设定：与 PersonaSettings 的键一一对应 ----
@@ -246,7 +246,7 @@ class CompanionEditActivity : AppCompatActivity() {
                 }
             }
         }
-        // AI 设置入口：大脑、耳朵、嘴巴与音色在独立页维护，改动即落库；
+        // 伙伴能力设置入口：大脑、耳朵、嘴巴与音色在独立页维护，改动即落库；
         // 新建角色尚未落库时先补一次保存，拿到 id 再进，返回时由 onResume 读回 AI 字段。
         binding.rowOpenAiSettings.setOnClickListener {
             lifecycleScope.launch {
@@ -329,8 +329,8 @@ class CompanionEditActivity : AppCompatActivity() {
                 autoSave.trigger()
             }
         }
-        // 从提示词增强页或 AI 设置页返回时重新读库里的角色级字段，
-        // 尤其 AI 设置页改的是 CompanionEntity 的 AI 列，本页后续 save() 若仍拿旧
+        // 从提示词增强页或 伙伴能力设置页返回时重新读库里的角色级字段，
+        // 尤其 伙伴能力设置页改的是 CompanionEntity 的 AI 列，本页后续 save() 若仍拿旧
         // existing 做 copy 会把子页刚写的值整个覆盖回去。
         if (companionId > 0L) {
             lifecycleScope.launch {
@@ -1119,7 +1119,7 @@ class CompanionEditActivity : AppCompatActivity() {
             val created = current == null
             // AI 列（大脑 / 耳朵 / 眼睛 / 手掌 / 嘴巴 / 温度 / 思考）由
             // CompanionAiSettingsActivity 独占维护；已有角色这里只做 current.copy 保留它们，
-            // 新建角色用 CompanionEntity 默认值，与 AI 设置页的初始态一致。
+            // 新建角色用 CompanionEntity 默认值，与 伙伴能力设置页的初始态一致。
             val base = if (current == null) {
                 CompanionEntity(
                     name = name,

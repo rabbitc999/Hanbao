@@ -13,7 +13,7 @@
     python tools/mock_ai_server.py --reverse           # 顺手 adb reverse，USB 连着最省事
     python tools/mock_ai_server.py --dump tools/out/prompts   # 把每次请求存成 json 便于查 prompt
 
-App 里怎么配（设置 → AI 服务 → 新增，协议选OpenAI 兼容）：
+App 里怎么配（设置 → 伙伴能力 → 新增，协议选OpenAI 兼容）：
     baseUrl: http://127.0.0.1:8000/v1      ← 用了 --reverse，或 `adb reverse tcp:8000 tcp:8000`
              http://<电脑局域网 IP>:8000/v1  ← 同一个 Wi-Fi
     model:   随便填（mock-chat）

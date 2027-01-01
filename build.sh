@@ -20,7 +20,7 @@
 #   Hanbao-<version>.apk                         精简包（仅 --partial，8 个内置插件，不含语言增强包）
 # 两类裁剪包代码照编，对应功能卡片在运行时按原生库是否可加载自动隐藏并降级。
 #
-# 语音识别优先本地 SenseVoice（模型按需下载到应用私有目录），未下载时回退角色耳朵选定的在线 AI 服务；权重不打包进 APK。
+# 语音识别优先本地 SenseVoice（模型按需下载到应用私有目录），未下载时回退角色耳朵选定的在线服务商；权重不打包进 APK。
 #
 # 阶段（开始前先检测 JDK / Python / cargo / node，自动纠正指向 bin 的 JAVA_HOME）：
 #   1. 插件：用 luac54 把 plugins/ 入口编译成 Lua 5.4 字节码，落到 app/src/main/assets/plugins/；

@@ -14,7 +14,7 @@ stream = true
 # 单次请求超时（秒）。
 timeout_secs = 120
 
-# 服务商能力声明（与手机端 AI 服务页的三个能力开关对齐，只放能力不含密钥）。
+# 服务商能力声明（与手机端伙伴能力页的三个能力开关对齐，只放能力不含密钥）。
 # 文件识别只走服务商 Files API（file_id），CLI 内部不做文字抽取或图片识别；
 # supports_file_parsing = true 时必须给 https 的 files_api，否则按未开启处理。
 [api.capabilities]
@@ -204,7 +204,7 @@ startup_timeout_secs = 180
 # ───────────── 手机局域网中转站（--serve 全量服务自动启动）─────────────
 # 把在线大模型 / ASR / TTS 与本机离线模型收拢到一个局域网入口，手机端只需持有
 # [server] 的 Bearer token，不直接接触任何上游服务商 Key。
-# 手机端 AI 服务 Base URL 填 http://<PC-IP>:8895，API Key 填 <data_dir>/server_token 内容。
+# 手机端伙伴能力 Base URL 填 http://<PC-IP>:8895，API Key 填 <data_dir>/server_token 内容。
 # 对话请求透明转发：手机端仍负责 DSH 上下文、人格、插件与记忆，PC 端不重复组装。
 # 安全边界：上游地址只允许 https 或本机回环 http，拒绝带凭证 / 占位符 URL；
 # 上游错误按原状态码透传且错误体脱敏，不回显响应头。

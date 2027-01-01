@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    角色 AI 设置页（角色编辑页的下一层）。
+    伙伴能力设置页（角色编辑页的下一层）。
 
     从角色编辑页拆出大脑、感官与语音相关设置，避免编辑页过长：
     大脑（回复模型 / 深度思考 / 图片识别 / 文件解析 / 感情温度）→
@@ -28,7 +28,7 @@
 
         <TextView
             style="@style/QqHeadTitle"
-            android:text="角色智能设置" />
+            android:text="伙伴能力设置" />
     </LinearLayout>
 
     <ScrollView
