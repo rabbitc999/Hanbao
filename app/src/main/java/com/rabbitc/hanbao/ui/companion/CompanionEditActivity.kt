@@ -18,6 +18,8 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.rabbitc.hanbao.CompanionApp
+import com.rabbitc.hanbao.core.plugin.RolePluginEnhancements
 import com.rabbitc.hanbao.core.relation.RelationCodec
 import com.rabbitc.hanbao.core.relation.RelationKind
 import com.rabbitc.hanbao.core.relation.RelationProfile
@@ -61,7 +63,7 @@ import kotlinx.serialization.json.Json
  * 角色创建 / 编辑页。
  *
  * 这是一个长表单（基础信息 + 角色定位与能力 + 军师设定 + 性格 + 文字扮演资料 + 关系 +
- * 角色专属记忆压缩思考 + 预览 + 绑定服务），
+ * 角色专属记忆压缩思考 + 提示词增强入口 + 绑定服务），
  * 放在独立 Activity 里整屏滚动，不设保存按钮：已有角色改动任意输入或选项即自动落库；
  * 新建角色只在退出本 Activity 时一次性创建（填完名字不会提前建库），
  * 列表页由 Room 的 Flow 自动刷新，无需回调。
@@ -161,6 +163,8 @@ class CompanionEditActivity : AppCompatActivity() {
     private var advisorTone: String = ""
     /** 军师常驻背景资料（简历要点 / 求职状态 / 对方偏好）。 */
     private var advisorProfile: String = ""
+    /** 角色级提示词增强设置；新建角色取 manifest 默认模板，编辑时随人格草稿一起回写。 */
+    private var pluginEnhancement: Map<String, Map<String, String>> = emptyMap()
     /** 本次编辑是否已就切军师自动关情绪 / 关系提示过一次，避免反复切档刷 Toast。 */
     private var advisorDisableHintShown = false
 
@@ -251,6 +255,18 @@ class CompanionEditActivity : AppCompatActivity() {
 
         // ---- 控件绑定 ----
         binding.btnBack.setOnClickListener { finish() }
+        // 提示词增强入口：进入独立页按角色维护增强类插件的人设与风格设置。
+        // 新建角色尚未落库时先补一次保存，拿到 id 再进，避免空 id 打开空白页。
+        binding.rowOpenPluginEnhancement.setOnClickListener {
+            lifecycleScope.launch {
+                if (!hasSavedRole) save()
+                if (companionId > 0L) {
+                    startActivity(
+                        CompanionPluginEnhancementActivity.intent(this@CompanionEditActivity, companionId),
+                    )
+                }
+            }
+        }
         // 整行进独立页编辑：把当前文字带过去，回来时 docEditor 收最终文字。
         binding.rowOpenDoc.setOnClickListener {
             docEditor.launch(RoleplayDocActivity.intent(this, longDoc, binding.nameInput.text?.toString().orEmpty()))
@@ -349,6 +365,16 @@ class CompanionEditActivity : AppCompatActivity() {
                 autoSave.trigger()
             }
         }
+        // 从提示词增强页返回时把角色级增强设置重新读进草稿，
+        // 避免随后编辑本页其它字段时按旧草稿覆盖子页刚写的值。
+        if (companionId > 0L) {
+            lifecycleScope.launch {
+                val fresh = withContext(Dispatchers.IO) {
+                    db.companionDao().getById(companionId)?.personalityJson
+                }
+                if (!fresh.isNullOrBlank()) pluginEnhancement = RolePluginEnhancements.of(fresh)
+            }
+        }
     }
 
     /**
@@ -445,6 +471,12 @@ class CompanionEditActivity : AppCompatActivity() {
             // 场景既是预设也是自由文本：命中预设就勾预设，否则归到自定义并把原文填进输入框。
             advisorSceneIsCustom = advisorScene.isNotBlank() && advisorScene !in advisorScenePresets
             advisorSceneCustom = if (advisorSceneIsCustom) advisorScene else ""
+            pluginEnhancement = RolePluginEnhancements.of(c.personalityJson)
+        } ?: run {
+            // 新建角色：把增强插件参数默认值快照成角色专属模板，总开关一律默认关闭
+            pluginEnhancement = RolePluginEnhancements.defaultsOf(
+                (application as? CompanionApp)?.pluginManager?.allManifests().orEmpty(),
+            )
         }
         binding.summaryThinkingSwitch.isChecked = summaryThinking
         // 回填在 loading=true 期间完成，开关监听器不会触发自动保存。
@@ -774,8 +806,8 @@ class CompanionEditActivity : AppCompatActivity() {
      *
      * 军师只给沟通策略与措辞建议，不扮演角色本身：
      * - 显示军师设定卡（场景 / 语气 / 常驻背景资料），自定义场景输入框仅在选中自定义时展开；
-     * - 整张隐藏性格文字扮演资料你们的关系人格预览四张陪伴专属卡，
-     *   避免给顾问摆出伴侣人格、关系称谓与示例回复，也省掉无意义的预览调用；
+     * - 整张隐藏性格文字扮演资料你们的关系三张陪伴专属卡，
+     *   避免给顾问摆出伴侣人格与关系称谓，也省掉无意义的标签冲突计算；
      * - 禁用情绪系统关系系统陪伴模式三项开关（置灰不可点），
      *   军师只做沟通建议，不演情绪、不演化关系、不演久别重逢；
      * - 不让 Ta 修改关系位于陪伴专属卡片内，军师定位下随卡片整张 gone。
@@ -790,7 +822,6 @@ class CompanionEditActivity : AppCompatActivity() {
         // ---- 陪伴专属卡片：军师定位下整张 gone，不占空间 ----
         val companionVisible = !advisor
         binding.companionTraitsCard.isVisible = companionVisible
-        binding.companionPreviewCard.isVisible = companionVisible
         // ---- 军师不演情绪也不演化关系：三项能力开关置灰禁用，保留可见以便说明当前状态 ----
         binding.moodEnabledSwitch.isEnabled = companionVisible
         binding.relationEnabledSwitch.isEnabled = companionVisible
@@ -1169,16 +1200,9 @@ class CompanionEditActivity : AppCompatActivity() {
             // 用户在自定义标签管理页声明的矛盾关系也进同一块警告。
             customRules = com.rabbitc.hanbao.core.companion.CustomTraits.conflictRules(customCatalog),
         )
+        // 人格预览已移除，只保留矛盾标签警告：有冲突才占位，平时 gone。
         binding.conflictBox.visibility = if (conflicts.isEmpty()) View.GONE else View.VISIBLE
         binding.conflictText.text = conflicts.joinToString("\n") { "· $it" }
-
-        val chosen = styles + dynamics + emotions + expressions
-        binding.previewTags.text = if (chosen.isEmpty()) {
-            "还没有选择标签。挑 2-3 个最贴近的核心标签就够，太多会互相打架。"
-        } else {
-            chosen.joinToString("、")
-        }
-        binding.previewSample.text = "" + sampleReply(styles.toList(), expressions.toList()) + ""
     }
 
     /**
@@ -1391,6 +1415,7 @@ class CompanionEditActivity : AppCompatActivity() {
                 advisorTone = advisorTone,
                 advisorProfile = advisorProfile,
                 mouthVoice = mouthVoice.trim(),
+                pluginEnhancement = pluginEnhancement,
             )
             val payload = json.encodeToString(PersonalityDraft.serializer(), draft)
             val current = existing

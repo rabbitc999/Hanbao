@@ -91,6 +91,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Base64
@@ -1259,18 +1260,37 @@ class ChatViewModel(
             current.copy(content = VoiceMessages.forPrompt(current.content, true))
         } else current
         // 插件增强：只让 kind 含 prompt 的插件参与，且片段只进动态区。
+        // 角色级提示词增强按 personalityJson 过滤：增强类片段受角色总开关门控，
+        // 位置天气等对局/运行时上下文片段不受影响，仍照常注入。
         // 组装失败绝不能挡住聊天，所以整个调用包在 runCatching 里。
         val pluginContext = runCatching {
             val manager = (appContext?.applicationContext as? com.rabbitc.hanbao.CompanionApp)
                 ?.pluginManager ?: return@runCatching ""
+            val roleEnhancements = com.rabbitc.hanbao.core.plugin.RolePluginEnhancements
+            val roleSettings = roleEnhancements.of(companion.personalityJson)
+            // 角色级设置随 ctxJson 传给增强插件的 on_prompt；插件优先读角色值，
+            // 读不到再回落全局 host_setting（也就是新建角色时的模板默认值）。
+            val companionSettings = buildJsonObject {
+                roleSettings.forEach { (pluginId, values) ->
+                    if (!roleEnhancements.enabledOf(companion.personalityJson, pluginId)) return@forEach
+                    put(pluginId, buildJsonObject {
+                        values.forEach { (key, value) ->
+                            if (key != roleEnhancements.ENABLED_KEY) put(key, JsonPrimitive(value))
+                        }
+                    })
+                }
+            }.toString()
             val ctxJson = buildString {
                 append('{')
                 append("\"role\":\"").append(companion.name.replace("\"", "\\\"")).append('"')
                 append(",\"conversation_id\":").append(conversationId)
                 append(",\"text\":\"").append(outboundText.take(200).replace("\"", "\\\"").replace("\n", " ")).append('"')
+                append(",\"companion_settings\":").append(companionSettings)
                 append('}')
             }
-            manager.onPrompt(ctxJson).joinToString("\n") { frag ->
+            manager.onPrompt(ctxJson).filter { frag ->
+                !frag.enhancement || roleEnhancements.enabledOf(companion.personalityJson, frag.pluginId)
+            }.joinToString("\n") { frag ->
                 buildString {
                     if (frag.injectSkill && frag.skill.isNotBlank()) append(frag.skill)
                     if (frag.fragment.isNotBlank()) {
@@ -1316,7 +1336,7 @@ class ChatViewModel(
             toolHints = pluginManager()?.toolHints().orEmpty(),
             // 语音播报开着时，让模型知道用户真能听到它说话（只进可变快照）
             voiceEnabled = appContext?.let {
-                com.rabbitc.hanbao.core.voice.VoiceSettings.isTtsEnabled(it)
+                com.rabbitc.hanbao.core.voice.VoiceSettings.isTtsEnabled(it, companion.id)
             } ?: false,
             history = historyForPrompt,
             current = currentForPrompt,

@@ -11,13 +11,27 @@ local STYLE_FILES = {
 local STYLE_NAMES = { '温柔', '傲娇', '文艺', '简洁', '毒舌' }
 local asset_cache = {}
 
---- 读取插件设置，空值回落到默认值
+--- 读取角色级设置：on_prompt 的 ctx_json 里带 companion_settings[plugin_id]，
+--- 角色值优先于全局 host_setting（后者同时充当新建角色时的模板默认值）。
+---@param ctx_json string|nil 宿主传入的上下文 JSON
+---@return table 角色级键值表，解析失败返回空表
+local function role_settings(ctx_json)
+  if type(ctx_json) ~= 'string' or ctx_json == '' then return {} end
+  local ok, ctx = pcall(json.decode, ctx_json)
+  if not ok or type(ctx) ~= 'table' or type(ctx.companion_settings) ~= 'table' then return {} end
+  local own = ctx.companion_settings['language-boost']
+  return type(own) == 'table' and own or {}
+end
+
+--- 读取插件设置：角色级优先，空值回落到全局设置与默认值
+---@param overrides table 角色级设置表
 ---@param key string 键名
 ---@param fallback any 缺省值
 ---@return string 设置值或默认值
-local function setting(key, fallback)
-  local value = host_setting(key)
-  return value == '' and (fallback or '') or value
+local function setting(overrides, key, fallback)
+  local value = overrides[key]
+  if value == nil or value == '' then value = host_setting(key) end
+  return value == '' and (fallback or '') or tostring(value or '')
 end
 
 --- 读取并缓存指定风格的文案
@@ -48,15 +62,16 @@ end
 ---@param ctx_json string 上下文 JSON 字符串
 ---@return string 含 inject_skill/fragment 的 JSON
 function on_prompt(ctx_json)
-  if setting('enabled', 'true') ~= 'true' then
+  local overrides = role_settings(ctx_json)
+  if setting(overrides, 'enabled', 'true') ~= 'true' then
     return json.encode({ inject_skill = false, fragment = '' })
   end
-  local level = math.floor(tonumber(setting('intensity', '3')) or 0)
+  local level = math.floor(tonumber(setting(overrides, 'intensity', '3')) or 0)
   if level < 1 then
     return json.encode({ inject_skill = false, fragment = '' })
   end
   if level > 5 then level = 5 end
-  local style = setting('style', '温柔')
+  local style = setting(overrides, 'style', '温柔')
   if not STYLE_FILES[style] then
     local fallback = STYLE_NAMES[1]
     for _, name in ipairs(STYLE_NAMES) do
@@ -69,11 +84,11 @@ function on_prompt(ctx_json)
     return json.encode({ inject_skill = false, fragment = '' })
   end
 
-  local scope = setting('scope', '仅助手回复')
-  local strict = setting('strict', '软性偏好')
-  local language = setting('language', '中文')
-  local extra = setting('extra')
-  local banned = split_words(setting('banned'))
+  local scope = setting(overrides, 'scope', '仅助手回复')
+  local strict = setting(overrides, 'strict', '软性偏好')
+  local language = setting(overrides, 'language', '中文')
+  local extra = setting(overrides, 'extra')
+  local banned = split_words(setting(overrides, 'banned'))
 
   -- ---- 片段拼装：长文案统一由 string.lua 提供，输出与迁移前逐字一致 ----
   local parts = {}
@@ -90,7 +105,7 @@ function on_prompt(ctx_json)
   if #banned > 0 then
     parts[#parts + 1] = strings.get('banned_words', table.concat(banned, '、'))
   end
-  if setting('show_hint', 'false') == 'true' then
+  if setting(overrides, 'show_hint', 'false') == 'true' then
     parts[#parts + 1] = strings.get('hint_suffix', style)
   end
   parts[#parts + 1] = strings.get('priority_note')

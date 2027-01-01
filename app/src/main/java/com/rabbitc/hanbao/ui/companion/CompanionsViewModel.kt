@@ -50,6 +50,12 @@ data class PersonalityDraft(
     val relationLocked: Boolean = PersonaSettings.DEFAULT_RELATION_LOCKED,
     /** 角色嘴巴的在线语音合成音色 id；空 = 跟随服务商目录默认音色。 */
     val mouthVoice: String = "",
+    /**
+     * 角色级提示词增强设置，按插件 id 分组；缺省为空表，由增强页与创建流程补齐模板默认值。
+     * 必须随草稿一起回写，否则编辑角色其它字段时会把已保存的增强设置抹掉。
+     */
+    @kotlinx.serialization.SerialName("plugin_enhancement")
+    val pluginEnhancement: Map<String, Map<String, String>> = emptyMap(),
 )
 
 /**

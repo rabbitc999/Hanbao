@@ -96,6 +96,21 @@ class BuiltinPluginsTest {
     }
 
     @Test
+    fun `only enhancement plugins declare roleScoped settings`() {
+        val enhancementIds = setOf("calculator", "language-boost")
+        expectedIds.forEach { id ->
+            val manifest = PluginManifest.loadDir(File(root, id))
+            assertEquals("$id 的 promptEnhancement 声明不符合口径", id in enhancementIds, manifest.promptEnhancement)
+            val roleSettings = manifest.roleSettings()
+            if (id in enhancementIds) {
+                assertTrue("$id 必须有角色级设置", roleSettings.isNotEmpty())
+            } else {
+                assertTrue("$id 不应声明角色级设置", roleSettings.isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun `chat more panel entries come from plugin manifests`() {
         // 面板名单的真相源是插件自己的 manifest：声明 ui[].point=chat_more 才出现。
         // 测试不维护一份插件 id 副本，增删入口只改插件清单；这里只校验声明本身合法。

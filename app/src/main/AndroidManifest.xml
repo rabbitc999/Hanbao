@@ -134,6 +134,13 @@
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- 角色级提示词增强：按角色维护增强类插件的人设与风格设置 -->
+        <activity
+            android:name=".ui.companion.CompanionPluginEnhancementActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- 角色扮演资料：独立全屏编辑页（看全文 + 改 + 导入 + 另存），结果回传角色编辑页 -->
         <activity
             android:name=".ui.companion.RoleplayDocActivity"

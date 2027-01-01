@@ -36,6 +36,8 @@ hooks = ["on_prompt"]
 tools = ["calc", "code", "cas", "logic"]
 # 权限白名单：纯本地计算，画布页需要 ui:webview，不申请系统权限
 permissions = ["ui:webview"]
+# 角色级提示词增强：理工科人设由角色设置页按角色维护，此处声明供新建角色取模板默认值
+promptEnhancement = true
 
 # ---- 设置分组：四个功能可分别开关，默认全开 ----
 [[settings]]
@@ -74,6 +76,7 @@ key = "persona_enabled"
 type = "bool"
 default = "false"
 label = "启用理工科人设"
+roleScoped = true
 
 [[settings.items]]
 key = "persona_style"
@@ -81,6 +84,7 @@ type = "choice"
 default = "理工男"
 label = "人设风格"
 options = ["理工男", "理工女", "严谨导师"]
+roleScoped = true
 
 # ---- 工具调用记录：本轮完整调用与结果以 Markdown 文件随回复发进聊天 ----
 [[settings]]

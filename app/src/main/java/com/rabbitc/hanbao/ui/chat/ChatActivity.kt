@@ -359,8 +359,8 @@ class ChatActivity : AppCompatActivity() {
         // 点头像也能进角色与关系设置（保留这个快捷入口，不用绕一圈设置）
         binding.btnChatSettings.setOnClickListener { openChatSettings() }
         binding.btnVoice.setOnClickListener {
-            val enabled = !VoiceSettings.isTtsEnabled(this)
-            VoiceSettings.setTtsEnabled(this, enabled)
+            val enabled = !VoiceSettings.isTtsEnabled(this, companionId)
+            VoiceSettings.setTtsEnabled(this, companionId, enabled)
             renderVoiceIcon()
             if (!enabled) {
                 cancelPendingSpeech()
@@ -660,7 +660,7 @@ class ChatActivity : AppCompatActivity() {
      * 渲染语音图标。
      */
     private fun renderVoiceIcon() {
-        val on = VoiceSettings.isTtsEnabled(this)
+        val on = VoiceSettings.isTtsEnabled(this, companionId)
         binding.btnVoice.setImageResource(if (on) R.drawable.ic_volume_on else R.drawable.ic_volume_off)
         binding.btnVoice.alpha = if (on) 1f else 0.6f
     }
@@ -762,7 +762,7 @@ class ChatActivity : AppCompatActivity() {
 
     /** 用系统默认合成补播一段文字；系统也起不来时由回调弹设置引导。 */
     private fun speakWithSystemFallback(text: String) {
-        if (!VoiceSettings.isTtsEnabled(this) || isFinishing || isDestroyed) return
+        if (!VoiceSettings.isTtsEnabled(this, companionId) || isFinishing || isDestroyed) return
         lifecycleScope.launch {
             val fallback = fallbackSpeech ?: SystemSpeechOutput(this@ChatActivity) { reason ->
                 fallbackSpeech?.destroy()
@@ -852,7 +852,7 @@ class ChatActivity : AppCompatActivity() {
      * @param text 文本内容
      */
     private fun speakReply(text: String) {
-        if (!VoiceSettings.isTtsEnabled(this)) return
+        if (!VoiceSettings.isTtsEnabled(this, companionId)) return
         // 正文里可能混着画图的 svg 源码（image 数组会被还原成 ```svg 围栏存进 content），
         // 直接念会把 <path d="..."> 一个字符一个字符读出来，所以先洗成纯文字。
         val plain = SpeechText.clean(text)

@@ -34,6 +34,8 @@ kind = ["prompt"]
 hooks = ["on_prompt", "on_settings_changed"]
 # 权限白名单：storage / location / secret / network:<host> / open_url 等
 permissions = []
+# 角色级提示词增强：语言增强由角色设置页按角色维护，此处声明供新建角色取模板默认值
+promptEnhancement = true
 
 # ---- 设置分组：section 为一级标题，items 为具体设置项 ----
 [[settings]]
@@ -45,6 +47,7 @@ key = "enabled"
 type = "bool"
 default = "true"
 label = "启用语言增强"
+roleScoped = true
 
 # ---- 设置项：key / type / default / label / options ----
 [[settings.items]]
@@ -52,6 +55,7 @@ key = "style"
 type = "choice"
 default = "温柔"
 label = "语气风格"
+roleScoped = true
 options = ["温柔", "傲娇", "文艺", "简洁", "毒舌"]
 
 # ---- 设置项：key / type / default / label / options ----
@@ -60,6 +64,7 @@ key = "intensity"
 type = "number"
 default = "3"
 label = "强度（1-5，0=关闭）"
+roleScoped = true
 
 # ---- 设置项：key / type / default / label / options ----
 [[settings.items]]
@@ -67,6 +72,7 @@ key = "language"
 type = "choice"
 default = "中文"
 label = "语言"
+roleScoped = true
 options = ["中文", "中英双语"]
 
 # ---- 设置项：key / type / default / label / options ----
@@ -75,6 +81,7 @@ key = "scope"
 type = "choice"
 default = "仅助手回复"
 label = "适用范围"
+roleScoped = true
 options = ["仅助手回复", "全部输出"]
 
 # ---- 设置项：key / type / default / label / options ----
@@ -83,6 +90,7 @@ key = "strict"
 type = "choice"
 default = "软性偏好"
 label = "约束级别"
+roleScoped = true
 options = ["软性偏好", "硬性要求"]
 
 # ---- 设置分组：section 为一级标题，items 为具体设置项 ----
@@ -95,6 +103,7 @@ key = "extra"
 type = "text"
 default = ""
 label = "额外要求"
+roleScoped = true
 
 # ---- 设置项：key / type / default / label / options ----
 [[settings.items]]
@@ -102,6 +111,7 @@ key = "banned"
 type = "text"
 default = ""
 label = "禁用词（逗号分隔）"
+roleScoped = true
 
 # ---- 设置项：key / type / default / label / options ----
 [[settings.items]]
@@ -109,3 +119,4 @@ key = "show_hint"
 type = "bool"
 default = "false"
 label = "在回复末尾提示当前风格"
+roleScoped = true

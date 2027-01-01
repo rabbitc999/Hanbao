@@ -74,12 +74,21 @@ data class PluginManifest(
      * 声明式在前、Lua 在后；两者都为空时本插件不注入任何提示词。
      */
     @SerialName("promptText") val promptText: String = "",
+    /**
+     * 角色级提示词增强：只有显式声明 true 的插件才进入角色设置里的增强页并受角色开关控制。
+     *
+     * 与 [promptText] / `on_prompt` 的运行时上下文片段严格区分：位置天气、对局状态、技能说明
+     * 等片段始终注入，不显示为角色能力，也不由角色开关门控。缺省 false，老插件行为不变。
+     */
+    @SerialName("promptEnhancement") val promptEnhancement: Boolean = false,
     /** 可选介绍页：插件详情 Activity 会渲染这个 Markdown 文件。 */
     val readme: String = "README.md",
     val entry: String = "main.lua",
 ) {
     val isPrompt: Boolean get() = "prompt" in kind
     val isTool: Boolean get() = "tool" in kind
+    /** 是否参与角色级提示词增强：需要声明增强身份，且有可供角色配置的设置项。 */
+    val isRoleEnhancement: Boolean get() = promptEnhancement && roleSettings().isNotEmpty()
     /**
      * 是否注册了钩子。
      * @param name 名称
@@ -327,6 +336,13 @@ data class PluginSettingDef(
     val options: List<String> = emptyList(),
     /** choice 类型是否多选；多选时值用英文逗号连接。 */
     val multiple: Boolean = false,
+    /**
+     * 角色级设置项：从插件设置页隐藏，改由角色设置里的提示词增强页按角色维护。
+     *
+     * 条目本身仍留在 manifest.settings，其 default 同时充当新建角色时的模板默认值，
+     * 以及 CLI 侧 host_setting 的回落值；标记只影响 Android 设置页的展示归属。
+     */
+    val roleScoped: Boolean = false,
 ) {
     val isSection: Boolean get() = section.isNotBlank() && key.isBlank() && items.isNotEmpty()
     val isGroup: Boolean get() = group.isNotBlank() && key.isBlank() && items.isNotEmpty()

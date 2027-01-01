@@ -47,10 +47,34 @@ local PERSONA_FILES = {
 local PERSONA_STYLES = { '理工男', '理工女', '严谨导师' }
 local persona_cache = {}
 
+--- 读取角色级设置：on_prompt 的 ctx_json 里带 companion_settings[plugin_id]，
+--- 角色值优先于全局 host_setting（后者同时充当新建角色时的模板默认值）。
+---@param ctx_json string|nil 宿主传入的上下文 JSON
+---@return table 角色级键值表，解析失败返回空表
+local function role_settings(ctx_json)
+  if type(ctx_json) ~= 'string' or ctx_json == '' then return {} end
+  local ok, ctx = pcall(json.decode, ctx_json)
+  if not ok or type(ctx) ~= 'table' or type(ctx.companion_settings) ~= 'table' then return {} end
+  local own = ctx.companion_settings['calculator']
+  return type(own) == 'table' and own or {}
+end
+
+--- 读取一项设置：角色级优先，缺失时回落全局 host_setting。
+---@param overrides table 角色级设置表
+---@param key string 设置键
+---@return string 设置值
+local function read_setting(overrides, key)
+  local v = overrides[key]
+  if v ~= nil and v ~= '' then return tostring(v) end
+  if type(host_setting) == 'function' then return tostring(host_setting(key) or '') end
+  return ''
+end
+
 --- 是否开启理工科人设：只认显式 true，缺省与空值都按关闭处理（与 manifest 默认值一致）
+---@param overrides table 角色级设置表
 ---@return boolean 是否开启
-local function persona_enabled()
-  local v = type(host_setting) == 'function' and tostring(host_setting('persona_enabled') or '') or ''
+local function persona_enabled(overrides)
+  local v = read_setting(overrides, 'persona_enabled')
   return v == 'true' or v == '1'
 end
 
@@ -75,12 +99,14 @@ local function persona_text(style)
 end
 
 --- on_prompt hook：开启理工科人设时注入人设片段，不额外注入整篇 SKILL。
+---@param ctx_json string|nil 宿主传入的上下文 JSON
 ---@return string 含 inject_skill/fragment 的 JSON
-function on_prompt()
-  if not persona_enabled() then
+function on_prompt(ctx_json)
+  local overrides = role_settings(ctx_json)
+  if not persona_enabled(overrides) then
     return json.encode({ inject_skill = false, fragment = '' })
   end
-  local style = normalize_persona_style(host_setting('persona_style') or '')
+  local style = normalize_persona_style(read_setting(overrides, 'persona_style'))
   local guide = persona_text(style)
   if guide == '' then
     return json.encode({ inject_skill = false, fragment = '' })

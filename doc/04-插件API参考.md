@@ -119,7 +119,7 @@ App 启动
 | 钩子 | 入参内容 | 示例 |
 |:---|:---|:---|
 | `on_load` | `ctx.plugin_id`、`ctx.enabled` | `{"plugin_id":"my-plugin","enabled":true}` |
-| `on_prompt` | `ctx.role`（角色名）、`ctx.conversation_id`（会话 id）、`ctx.text`（当前输入，截断 200 字） | `{"role":"小雪","conversation_id":12,"text":"今天去哪"}` |
+| `on_prompt` | `ctx.role`（角色名）、`ctx.conversation_id`（会话 id）、`ctx.text`（当前输入，截断 200 字）、`ctx.companion_settings`（按插件 id 分组的角色级设置，仅声明 `promptEnhancement` 且角色总开关开启的插件有值；插件优先读它，读不到回落 `host_setting`） | `{"role":"小雪","conversation_id":12,"text":"今天去哪","companion_settings":{"language-boost":{"style":"温柔"}}}` |
 | `on_before_send` | `ctx.text`（待发送原文） | `{"text":"帮我查一下"}` |
 | `on_command` | `cmd` 是命令名字符串（不含 `/`）；`args` 是 JSON 字符串 `{"args":"后面的参数"}` | `on_command("当前位置", '{"args":"刷新"}')` |
 | `on_timer` | `id` 是 manifest 里声明的 `timer.id` 字符串 | `on_timer("daily")` |
@@ -429,7 +429,8 @@ local ok, env = pcall(json.decode, raw)
 | `ui` | `[]` | UI 扩展点声明 `[{point,label,icon,launch?}]`，支持 `chat_more`（聊天加号面板）与 `message_action`（消息长按菜单）（见 §2.3、§2.4） |
 | `moduleDependencies` | `[]` | 跨插件模块白名单 `[{plugin, modules:["modules/x.lua"]}]` |
 | `permissions` | `[]` | 见 §5 |
-| `settings` | `[]` | 设置项，支持 `section`、`group` 两级分组 |
+| `settings` | `[]` | 设置项，支持 `section`、`group` 两级分组；单项可标 `roleScoped = true` 归属角色级提示词增强页 |
+| `promptEnhancement` | `false` | 是否作为角色级提示词增强插件出现在角色设置页；只有声明 true 且有 `roleScoped` 项的插件受角色开关门控 |
 | `skill`、`readme` | `[]`、`README.md` | 技能文档组（Markdown 文件名列表，兼容单字符串）：`SKILL.md` 为共享说明，`SKILL.<工具名>.md` 为工具专属说明按需加载；`readme` 为详情页介绍页 |
 | `entry` | `main.lua` | 入口脚本（`.lua` 或 `.luac`） |
 | `webview` | 无 | HTML 画布声明 `[webview] entry = "web/index.html"`（需 `ui:webview` 权限，单文件内联，替代旧 SVG 画布协议） |

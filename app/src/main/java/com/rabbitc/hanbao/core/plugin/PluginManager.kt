@@ -717,6 +717,7 @@ class PluginManager(
                 val result = runtime.callHook("on_prompt", ctxJson)
                 result.exceptionOrNull()?.let { noteFailure(id, it) }
                 mergePromptFragment(id, declared, result.getOrNull() as? String, skill)
+                    ?.copy(enhancement = synchronized(lock) { manifests[id]?.promptEnhancement == true })
             }.onFailure { noteFailure(id, it) }.getOrNull()
         }
     }
@@ -1234,6 +1235,8 @@ data class PluginPromptFragment(
     val fragment: String,
     /** 加载时缓存的 SKILL.md 全文，由 Manager 填；单测可缺省。 */
     val skill: String = "",
+    /** 是否为角色级提示词增强片段；只有增强类片段受角色开关门控。 */
+    val enhancement: Boolean = false,
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -1320,6 +1323,15 @@ data class PluginAction(
         }
     }
 }
+
+/**
+ * 取出该插件声明为角色级的设置项（摊平分组），供角色提示词增强页自动生成控件。
+ *
+ * 只取 [PluginSettingDef.roleScoped] 为 true 的项，其余通用设置仍留在插件设置页。
+ * 顺序与 manifest 声明一致，保证页面与模板默认值稳定。
+ */
+fun PluginManifest.roleSettings(): List<PluginSettingDef> =
+    flattenSettings().filter { it.roleScoped }
 
 /** 把扁平 / 两级分组的 manifest 设置摊平，便于读取与校验。 */
 fun PluginManifest.flattenSettings(): List<PluginSettingDef> {
