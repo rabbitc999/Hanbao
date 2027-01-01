@@ -21,7 +21,7 @@
     <string name="local_asr_title">本地语音识别</string>
     <string name="local_asr_desc">离线转文字，免费使用</string>
     <string name="local_tts_title">本地语音合成</string>
-    <string name="local_tts_desc">离线朗读，8 种中文音色，免费使用</string>
+    <string name="local_tts_desc">离线朗读，免费使用</string>
     <string name="local_badge_not_downloaded">未下载</string>
     <string name="local_badge_downloading">下载中 %1$d%%</string>
     <string name="local_badge_ready">可用</string>
