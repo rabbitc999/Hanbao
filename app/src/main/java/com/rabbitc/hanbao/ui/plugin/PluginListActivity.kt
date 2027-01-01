@@ -38,7 +38,7 @@ import kotlinx.coroutines.withContext
  * 插件管理页：列表 / 开关 / 导入 / 设置 / 审计。
  *
  * 沿用设置页的 QqCard + 行布局，不引入新根页面、不加返回箭头动画。
- * 默认只启用联网搜索与出行服务，其余插件默认关闭；开关由 [PluginManager] 写入 Room 并重建 LuaState。
+ * 默认只启用联网搜索，其余插件默认关闭；开关由 [PluginManager] 写入 Room 并重建 LuaState。
  */
 class PluginListActivity : AppCompatActivity() {
     // ---- 页面状态与导入回调 ----

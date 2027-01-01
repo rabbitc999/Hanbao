@@ -17,7 +17,7 @@ import kotlinx.serialization.json.put
  * 而不是每次组装 prompt 都动。刚打开开关时用 refresh(force = true) 绕过节流立即取一次。
  *
  * 本类只负责采集并缓存 GPS：坐标→城市/区县的反查、天气查询都已迁到
- * travel-buddy 插件（插件用 data/cities.json 自己反查，on_timer 拉天气）。
+ * 出行服务插件（插件用 data/cities.json 自己反查，on_timer 拉天气）。
  * 缓存里的 lat/lon 是插件反查与 GPS 最近站的数据源，App 侧不再解释它们。
  */
 object LocationRepository {
@@ -86,7 +86,7 @@ object LocationRepository {
      * 默认受 [LocationCachePolicy] 节流：2 小时内成功定位过就直接跳过，失败后 5 分钟才重试。
      * [force] 只在用户刚打开位置开关 / 刚授予权限时传 true，立即取一次，避免开完还要等 2 小时。
      *
-     * 只采集并缓存 GPS，不再做坐标反查——城市/区县与天气由 travel-buddy 插件接管。
+     * 只采集并缓存 GPS，不再做坐标反查——城市/区县与天气由出行服务插件接管。
      * 返回 `failure("2 小时内已定位")` 不是错误：调用方都忽略结果，这里只是让语义明确。
      */
     suspend fun refresh(context: Context, force: Boolean = false): Result<Unit> {

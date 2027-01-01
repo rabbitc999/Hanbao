@@ -5,8 +5,11 @@
 所以走 `git credential fill` 取凭据 + GitHub REST API，不需要额外配置。
 
 发行分两类，每个 Release 同时上传两个 APK 资产：
-- `Hanbao-<版本>.apk`：精简包，含除语言增强包外的 8 个内置插件（出行服务 / 联网搜索 / 纪念日 / 三款棋类 / 石头剪刀布 / calculator）；
-- `Hanbao-<版本>-all-plugin.apk`：全插件包，在精简包基础上额外带上 language-boost（共 9 个）。
+- `Hanbao-<版本>.apk`：主包，含主仓全部 4 个内置插件（联网搜索 / 纪念日 / 五子棋 / language-boost）；
+- `Hanbao-<版本>-all-plugin.apk`：与主包插件内容一致，仅文件名后缀不同。
+
+理科人设与工具箱、出行服务已拆成独立仓库 StemHanbaoPlugins 与 TravelHanbaoPlugins，
+在 build-config.toml 的 [[build.plugin_repos]] 里填 GitHub Release 链接即可按需打进 APK。
 
 脚本会自己按两种口径各构建一次（发版前默认会先跑一遍 CI 门禁，失败直接停止，不建议跳过）。
 语音识别优先本地 SenseVoice（模型由应用内按需下载），未下载时回退角色耳朵选定的在线服务商；发行包不附带本地识别权重。
@@ -40,13 +43,13 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 API = "https://api.github.com"
 UA = "Hanbao-release/1.0"
 
-# 两类发行版：精简包（默认）与全插件包（--all-plugin 构建口径，额外带 language-boost）。
+# 两类发行版：主包与带 -all-plugin 后缀的完整包，插件内容一致（主仓内置插件全量打包）。
 # suffix 同时决定 APK 资产名与临时文件名后缀。
 VARIANTS = (
-    {"key": "partial", "label": "精简包", "all_plugin": False, "suffix": ""},
+    {"key": "partial", "label": "主包", "all_plugin": False, "suffix": ""},
     {
         "key": "all-plugin",
-        "label": "全插件包",
+        "label": "完整包",
         "all_plugin": True,
         "suffix": "-all-plugin",
     },

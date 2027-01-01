@@ -72,8 +72,8 @@ class PluginCanvasViewModel(
     /**
      * 对应插件 id；用于查 manifest 与执行层权限。
      *
-     * 入口从 manifest.id 传进来的优先：功能开关会把某个工具从注册表拿掉（如 calculator
-     * 关掉 enable_calc 后没有 calc），按工具名反查会落空，画布就没法加载自己的页面。
+     * 入口从 manifest.id 传进来的优先：功能开关会把某个工具从注册表拿掉，
+     * 按工具名反查会落空，画布就没法加载自己的页面。
      */
     private val pluginId: String = pluginIdOverride.ifBlank { manager.pluginIdForTool(tool) }
 

@@ -3,12 +3,11 @@
 
 不需要模拟器，也不需要真机。分两层：
 
-1. Lua 脚本：tools/lua_util_test.py 断言公共工具库；tools/lua_plugin_smoke.py
-   用 android-lua 的 lua54 加载全部内置插件的 main.lua，验证 spec()/handle()/on_prompt()；
-   tools/board_games_test.py 跑五子棋 / 象棋对弈；tools/rps_test.lua 跑猜拳纯规则；
-   tools/rps_plugin_test.py 跑猜拳状态机钩子流程；tools/metro_info_test.py 跑地铁查询。
+1. Lua 脚本：tools/lua_plugin_smoke.py 用 android-lua 的 lua54 加载全部内置插件的
+   main.lua，验证 spec()/handle()/on_prompt()；tools/board_games_test.py 跑五子棋对弈；
+   tools/anniversary_test.py 跑纪念日与待办。
 2. App 单测（可选 --with-gradle）：跑 Gradle testDebugUnitTest，
-   校验 manifest / README / moduleDependencies / 十八城地铁数据。
+   校验 manifest / README / moduleDependencies。
 
 lua54 与 App 的 JNI 引擎、release 字节码工具 luac54 共用同一个 mlua + vendored
 Lua 5.4 crate，完全是同一套引擎与标准库；脚本缺失时会自动 cargo build。
@@ -41,16 +40,8 @@ LUA_EXE = (
 CARGO_EXE = "cargo.exe" if os.name == "nt" else "cargo"
 LOCAL_PROPERTIES = ROOT / "local.properties"
 SMOKE = ROOT / "tools" / "lua_plugin_smoke.py"
-UTIL_TEST = ROOT / "tools" / "lua_util_test.py"
-STRINGS_TEST = ROOT / "tools" / "lua_strings_test.py"
 BOARD_TEST = ROOT / "tools" / "board_games_test.py"
 ANNIVERSARY_TEST = ROOT / "tools" / "anniversary_test.py"
-RPS_TEST = ROOT / "tools" / "rps_plugin_test.py"
-METRO_INFO_TEST = ROOT / "tools" / "metro_info_test.py"
-LOCATION_WEATHER_TEST = ROOT / "tools" / "location_weather_test.py"
-RPS_RULES_TEST = ROOT / "tools" / "rps_test.lua"
-RPS_RULES_LUA = ROOT / "plugins/rps/rps.lua"
-JSON_LIB = ROOT / "app/src/main/assets/lua/plugin_json_lib.lua"
 
 JAVA_EXE = "java.exe" if os.name == "nt" else "java"
 
@@ -137,19 +128,9 @@ def ensure_lua54() -> None:
 
 
 def test_plugins(sample: str | None = None) -> None:
-    """依次运行工具库单测、插件冒烟、棋类/RPS/地铁/位置天气等测试；sample 传给冒烟脚本。"""
+    """依次运行内置插件冒烟、五子棋对弈与纪念日测试；sample 传给冒烟脚本。"""
     ensure_lua54()
     require(SMOKE.is_file(), f"缺少插件冒烟脚本：{SMOKE}")
-    require(UTIL_TEST.is_file(), f"缺少工具库单测：{UTIL_TEST}")
-
-    step("运行公共工具库 Lua 单测")
-    rc = run([sys.executable, UTIL_TEST], cwd=ROOT)
-    require(rc == 0, "公共工具库 Lua 单测失败")
-
-    step("运行插件长文案库单测（string.lua / 占位符格式化）")
-    require(STRINGS_TEST.is_file(), f"缺少文案库单测：{STRINGS_TEST}")
-    rc = run([sys.executable, STRINGS_TEST], cwd=ROOT)
-    require(rc == 0, "插件长文案库单测失败")
 
     step("运行内置插件 Lua 冒烟")
     cmd = [sys.executable, SMOKE]
@@ -158,38 +139,16 @@ def test_plugins(sample: str | None = None) -> None:
     rc = run(cmd, cwd=ROOT)
     require(rc == 0, "插件 Lua 冒烟失败")
 
-    step("运行棋类插件对弈测试（五子棋 + 象棋 + 围棋）")
-    require(BOARD_TEST.is_file(), f"缺少棋类测试：{BOARD_TEST}")
+    step("运行五子棋插件对弈测试")
+    require(BOARD_TEST.is_file(), f"缺少五子棋测试：{BOARD_TEST}")
     rc = run([sys.executable, BOARD_TEST], cwd=ROOT)
-    require(rc == 0, "棋类插件对弈测试失败")
+    require(rc == 0, "五子棋插件对弈测试失败")
 
     step("运行纪念日与待办插件测试")
     require(ANNIVERSARY_TEST.is_file(), f"缺少纪念日测试：{ANNIVERSARY_TEST}")
     rc = run([sys.executable, ANNIVERSARY_TEST], cwd=ROOT)
     require(rc == 0, "纪念日与待办插件测试失败")
 
-    step("运行石头剪刀布纯规则 Lua 单测")
-    require(RPS_RULES_TEST.is_file(), f"缺少 RPS 规则单测：{RPS_RULES_TEST}")
-    require(RPS_RULES_LUA.is_file(), f"缺少 RPS 规则脚本：{RPS_RULES_LUA}")
-    rc = run([LUA_EXE, RPS_RULES_TEST, JSON_LIB, RPS_RULES_LUA], cwd=ROOT)
-    require(rc == 0, "石头剪刀布纯规则单测失败")
-
-    step("运行石头剪刀布插件状态机测试")
-    require(RPS_TEST.is_file(), f"缺少 RPS 测试：{RPS_TEST}")
-    rc = run([sys.executable, RPS_TEST], cwd=ROOT)
-    require(rc == 0, "石头剪刀布插件测试失败")
-
-    step("运行地铁信息查询测试（metro_info / 鸦岗端点 / 无链接）")
-    require(METRO_INFO_TEST.is_file(), f"缺少地铁信息测试：{METRO_INFO_TEST}")
-    rc = run([sys.executable, METRO_INFO_TEST], cwd=ROOT)
-    require(rc == 0, "地铁信息查询测试失败")
-
-    step("运行位置天气测试（离线反查 / 位移触发刷新 / 缓存优先 / 城市天气工具）")
-    require(
-        LOCATION_WEATHER_TEST.is_file(), f"缺少位置天气测试：{LOCATION_WEATHER_TEST}"
-    )
-    rc = run([sys.executable, LOCATION_WEATHER_TEST], cwd=ROOT)
-    require(rc == 0, "位置天气测试失败")
 
 
 def test_gradle(java_home: Path) -> None:

@@ -9,12 +9,10 @@
 2. 版本与文档一致：`versionName` 与 README / AGENTS / 开发指南一致，单测项数与旧仓库链接一致。
 3. 文案口径：注释与展示文案禁方括号引号、禁上游提交号、插件文档禁算法名。
 4. 提交信息规范：提交标题禁止中文冒号与英文冒号，提交信息禁止直角引号。
-5. CLI 单测：`cargo test`（298 项）。
-6. Lua 引擎 JNI 冒烟：Windows 上编 host 库并跑 `android-lua/host-test/run.sh`（61 项）。
-7. 插件测试：公共工具库单测 + 9 个内置插件冒烟 + 棋类/RPS/地铁/位置天气。
-8. 插件 release 编译：用 `luac54` 按全插件（--all-plugin）与默认插件两种口径各编译一次，
-   校验 0x54 版本字节。
-9. App 单测与 ABI 校验：`./gradlew :app:testDebugUnitTest`（870 项，与 JUnit XML 实际条数核对），
+5. Lua 引擎 JNI 冒烟：Windows 上编 host 库并跑 `android-lua/host-test/run.sh`（61 项）。
+6. 插件测试：内置插件冒烟 + 五子棋 / 纪念日。
+7. 插件 release 编译：用 `luac54` 编译全部内置插件入口，校验 0x54 版本字节。
+8. App 单测与 ABI 校验：`./gradlew :app:testDebugUnitTest`（864 项，与 JUnit XML 实际条数核对），
    再验证默认 APK 只含 arm64-v8a，并用 `-PincludeX86=true` 验证 x86_64 仍能打包。
 
 用法：
@@ -48,7 +46,7 @@ JAVA_EXE = "java.exe" if IS_WIN else "java"
 GRADLE = ROOT / ("gradlew.bat" if IS_WIN else "gradlew")
 
 # 文档与门禁共用的 App 单测项数；跑完单测后还会与 JUnit XML 实际条数核对。
-APP_TEST_COUNT = 870
+APP_TEST_COUNT = 864
 
 # 真实密钥最小长度门槛：占位符（sk-test / sk-mock / sk-xxx 等）远短于它。
 KEY_RE = re.compile(r"sk-[A-Za-z0-9_-]{20,}")
@@ -266,9 +264,6 @@ def check_versions() -> None:
 QUOTE_SKIP = {
     "app/src/main/java/com/rabbitc/hanbao/core/intent/IntentAppraisal.kt",
     "app/src/test/java/com/rabbitc/hanbao/core/intent/IntentAppraisalTest.kt",
-    "cli/src/intent.rs",
-    "cli/src/assembler.rs",
-    "cli/src/template.rs",
     "app/src/test/java/com/rabbitc/hanbao/core/summary/SingleChatSummarizerTest.kt",
 }
 # 给人读的文档与插件展示文案：不出现算法名与上游提交号。
@@ -316,7 +311,7 @@ def check_copy_rules() -> None:
     print("文案口径一致：无方括号文案 / 上游提交号 / 插件文档算法名", flush=True)
 
     # 提示词模板唯一真相源是仓库根 prompt/；先同步，再校验两端副本与源逐字节一致。
-    step("提示词模板同步（prompt/ -> Android / CLI）")
+    step("提示词模板同步（prompt/ -> Android）")
     if run([sys.executable, "tools/sync_prompts.py"]) != 0:
         fail("提示词模板同步失败")
     if run([sys.executable, "tools/sync_prompts.py", "--check", "--quiet"]) != 0:
@@ -364,21 +359,6 @@ def check_commit_messages() -> None:
 def offline_flag(online: bool) -> list[str]:
     """未显式 --online 且不在 CI 里时加 --offline，本地复用缓存更快。"""
     return [] if online or os.environ.get("CI") else ["--offline"]
-
-
-def check_cli_tests(online: bool) -> None:
-    """CLI（Rust）全量单测。"""
-    step("CLI 单测（cargo test）")
-    cmd: list[object] = [
-        "cargo",
-        "test",
-        "--manifest-path",
-        str(ROOT / "cli" / "Cargo.toml"),
-    ]
-    cmd += offline_flag(online)
-    rc = run(cmd, env=cargo_env())
-    if rc != 0:
-        fail("CLI 单测失败")
 
 
 def ensure_bin(bin_name: str, online: bool) -> Path:
@@ -445,7 +425,7 @@ def check_lua_host_tests(java_home: Path, online: bool) -> None:
 
 
 def check_plugin_tests(java_home: Path, online: bool) -> None:
-    """Lua 插件技术栈测试：工具库、9 插件冒烟、calculator 计算验证、棋类 / RPS / 地铁 / 位置天气。"""
+    """Lua 插件技术栈测试：工具库、内置插件冒烟、棋类与纪念日 / RPS。"""
     step("Lua 插件测试（tools/test_lua_stack.py plugins）")
     ensure_bin("lua54", online)
     env = cargo_env()
@@ -453,15 +433,12 @@ def check_plugin_tests(java_home: Path, online: bool) -> None:
     rc = run([sys.executable, "tools/test_lua_stack.py", "plugins"], env=env)
     if rc != 0:
         fail("Lua 插件测试失败")
-    rc = run([sys.executable, "tools/calculator_test.py"], env=env)
-    if rc != 0:
-        fail("calculator 计算验证测试失败")
 
 
 def check_plugin_compile(online: bool) -> None:
     """按 release 模式分别编译全插件与默认插件入口，校验字节码版本字节。
 
-    先跑 --all-plugin 覆盖全插件包口径（含 language-boost），再跑精简包口径把工作区 assets 还原成 8 个插件。
+    主仓内置插件全量打包，--all-plugin 与默认口径产物一致，连续跑两次确认幂等。
     """
     step("插件 release 字节码编译")
     ensure_bin("luac54", online)
@@ -588,7 +565,6 @@ def main() -> int:
         ("versions", lambda: check_versions()),
         ("copy", lambda: check_copy_rules()),
         ("commits", lambda: check_commit_messages()),
-        ("cli", lambda: check_cli_tests(args.online)),
         ("lua-host", lambda: check_lua_host_tests(java_home, args.online)),
         ("plugins", lambda: check_plugin_tests(java_home, args.online)),
         ("plugin-compile", lambda: check_plugin_compile(args.online)),

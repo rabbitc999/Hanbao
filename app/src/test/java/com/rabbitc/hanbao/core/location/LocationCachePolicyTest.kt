@@ -12,7 +12,7 @@ class LocationCachePolicyTest {
 
     @Test
     fun `refresh interval is two hours`() {
-        // 天气刷新节奏已迁到 travel-buddy 插件的 on_timer（TTL 同口径），App 侧只校验自身常量。
+        // 天气刷新节奏已迁到出行服务插件的 on_timer（TTL 同口径），App 侧只校验自身常量。
         assertEquals(2L * 60 * 60 * 1000, LocationCachePolicy.REFRESH_MS)
     }
 

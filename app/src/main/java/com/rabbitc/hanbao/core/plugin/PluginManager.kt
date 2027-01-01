@@ -189,18 +189,18 @@ class PluginManager(
         const val MAX_EVENTS_PER_DRAIN = 32
         /**
          * 首次启动 / 尚无开关记录时默认启用的插件白名单：Android 内置插件全部默认开启。
+         * 构建期通过附加仓库注入的插件按用户自己的开关状态启用，不在此强开。
          * CLI 保持精简口径，不再与本白名单保持一致（CLI 侧见 `cli/src/config.rs`）。
          */
         val DEFAULT_ENABLED_PLUGINS: Set<String> = setOf(
-            "anniversary", "calculator", "go", "gomoku", "language-boost",
-            "rps", "travel-buddy", "web-search", "xiangqi",
+            "anniversary", "gomoku", "language-boost", "web-search",
         )
 
         /**
          * 默认开关收口版本：旧版本会把当时的默认开关显式落库，
          * 只改白名单常量对老安装不生效，升级后第一次启动按版本号收口一次。
          */
-        private const val DEFAULTS_REV = 3
+        private const val DEFAULTS_REV = 4
         private const val PREFS = "plugin_defaults"
         private const val KEY_DEFAULTS_REV = "defaults_rev"
 
@@ -285,8 +285,8 @@ class PluginManager(
     /**
      * 启动清理：系统内置包优先，自动删除用户目录里与内置 id 冲突的旧导入包。
      *
-     * 典型场景：用户先导入了象棋 zip，随后 APK 升级把象棋收进默认插件；
-     * 若不清理，旧的用户副本会以 authorId.pluginId 并存，导致仍显示旧象棋。
+     * 典型场景：用户先导入了某个插件 zip，随后 APK 升级把它收进内置插件；
+     * 若不清理，旧的用户副本会以 authorId.pluginId 并存，导致仍显示旧插件。
      * 连带清理设置与开关记录（含 Keystore 引用），避免残留状态影响重建。
      */
     private suspend fun purgeBuiltinConflictingUserPlugins() {
@@ -668,7 +668,7 @@ class PluginManager(
             return Result.failure(saved.exceptionOrNull() ?: IllegalStateException("db failed"))
         }
         callHook(pluginId, "on_settings_changed", key, effective)
-        // 工具规格可能随设置变化（例如理科人设与工具箱按开关注册四个工具），保存后重建注册表。
+        // 工具规格可能随设置变化（例如按开关注册或撤销工具），保存后重建注册表。
         if (manifest.isTool) refreshTools()
         audit.log("[$pluginId] setting $key updated")
         return Result.success(Unit)
@@ -725,8 +725,8 @@ class PluginManager(
     /**
      * 出站文本改写：只改发给 AI 的文本，不碰落库内容 / 用户气泡。
      *
-     * 典型用途：石头剪刀布里用户出的拳对自己可见、但要瞒着 AI。插件在 [on_outbound]
-     * 里识别拳名存入会话隔离存储（host_chat_* 依赖下面的会话 id），再返回脱敏文本。
+     * 典型用途：对话内玩法里用户输入对自己可见、但要瞒着 AI。插件在 [on_outbound]
+     * 里识别并存入会话隔离存储（host_chat_* 依赖下面的会话 id），再返回脱敏文本。
      * 按插件 id 排序取第一个非空改写；没有插件接管就返回原文。
      */
     suspend fun onOutbound(text: String, conversationId: Long): String {
@@ -1030,8 +1030,8 @@ class PluginManager(
 
     /**
      * 工具所属插件声明的权限；用于调用前判断要不要弹 Android 系统权限框。
-     * 出行服务的权限是并集：高德路线与指定城市天气不需要定位，别连带弹定位框；
-     * 地铁规划与地铁信息的 GPS 识别才需要定位。
+     * 附加插件声明的权限是并集：部分工具不需要定位，别连带弹定位框；
+     * 只有真正做 GPS 识别的工具才要求定位权限。
      */
     fun permissionsForTool(toolName: String): Set<String> = synchronized(lock) {
         val all = toolOwners[toolName]?.let { manifests[it]?.permissions?.toSet() }.orEmpty()
@@ -1157,10 +1157,10 @@ class PluginManager(
     /**
      * 画布动作直连：按插件 id 直接调插件自己的 `handle_tool`，不查模型工具注册表。
      *
-     * 为什么不走 [ToolBridge.dispatch]：模型侧功能开关（如 calculator 的 enable_calc）会把
-     * 对应工具从 `specs()` 里拿掉，注册表里就没有这个名字；但画布的开局工具是固定的
-     * 动作通道（launch.tool），若走注册表会报未注册导致画布打不开。这里只要插件已启用
-     * 就直接对话，各功能开关由插件在状态里回报（如 toolbox_state.enabled），界面自行禁用。
+     * 为什么不走 [ToolBridge.dispatch]：模型侧功能开关会把对应工具从 `specs()` 里拿掉，
+     * 注册表里就没有这个名字；但画布的开局工具是固定的动作通道（launch.tool），
+     * 若走注册表会报未注册导致画布打不开。这里只要插件已启用就直接对话，
+     * 各功能开关由插件在状态里回报，界面自行禁用。
      *
      * @param requestedId 插件 id（支持 authorId.pluginId 别名）
      * @param tool 工具名，即画布 manifest 的 launch.tool

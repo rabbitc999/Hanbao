@@ -78,9 +78,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            cli/target
             android-lua/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('cli/Cargo.lock', 'android-lua/Cargo.lock') }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('android-lua/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
 
       - name: 缓存 Gradle

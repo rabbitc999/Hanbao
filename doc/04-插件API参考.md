@@ -249,7 +249,7 @@ end
 - `text`、`html`、`files` 至少有一个非空才生效；只认正文的场合会把 html 转成代码块、文件转成占位。旧 SVG 画布协议已退役，模型画图的 `image[{type:svg}]` 不受影响。
 - 总长度上限 64,000 字符。
 
-**`handle(args_json)`** — 单工具入口，`handle_tool` 不存在时回退到它；内置 `travel-buddy` 的 `handle` 对应 `amap_route`，`handle_tool` 按工具名分发全部四个工具。
+**`handle(args_json)`** — 单工具入口，`handle_tool` 不存在时回退到它；出行服务插件（独立仓库 TravelHanbaoPlugins）的 `handle` 对应 `amap_route`，`handle_tool` 按工具名分发全部四个工具。
 
 ### 2.3 聊天入口启动参数（`ui[].launch`）
 
@@ -488,10 +488,10 @@ local ok, env = pcall(json.decode, raw)
 |:---|:---|
 | `on_prompt` 条件注入 + 读包内文件 + 读设置 | `language-boost/main.lua` |
 | 单工具 `spec()` + `handle_tool()` + `host_kv_*` 持久化 + HTML 画布 + `host_notify` 系统提醒 | `anniversary/main.lua` + `web/` |
-| 多工具 `specs()` + `handle_tool()` + `on_prompt` / `on_timer` + `require` 模块 + 离线数据 + 路线推算 | `travel-buddy/main.lua` + `modules/` |
+| 多工具 `specs()` + `handle_tool()` + `on_prompt` / `on_timer` + `require` 模块 + 离线数据 + 路线推算 | 独立仓库 TravelHanbaoPlugins 的 `main.lua` + `modules/` |
 | 薄桥接系统能力 `host_web_search` | `web-search/main.lua` |
 
-其中 `language-boost` 只在全插件包里携带（精简包不含），`rps` 精简包与全插件包都带；源码都在 `plugins/` 里可作范例。
+主仓 4 个内置插件（`web-search`、`anniversary`、`gomoku`、`language-boost`）的源码都在 `plugins/` 里可作范例；理科人设与工具箱、出行服务、象棋、围棋、石头剪刀布的源码在各自独立仓库。
 
 每个插件的 `manifest.toml`、`string.lua`、`SKILL.md` 一并对照看，manifest 决定"能做什么"，string.lua 存长文案与格式化模板，SKILL.md 决定"模型怎么用"。
 

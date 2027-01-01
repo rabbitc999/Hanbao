@@ -76,12 +76,12 @@ class RolePluginEnhancementsTest {
 
     @Test
     fun `enabledOf defaults to on and respects explicit off`() {
-        assertTrue(RolePluginEnhancements.enabledOf("""{}""", "calculator"))
-        assertTrue(RolePluginEnhancements.enabledOf("""{"plugin_enhancement":{"calculator":{}}}""", "calculator"))
+        assertTrue(RolePluginEnhancements.enabledOf("""{}""", "language-boost"))
+        assertTrue(RolePluginEnhancements.enabledOf("""{"plugin_enhancement":{"language-boost":{}}}""", "language-boost"))
         assertFalse(
             RolePluginEnhancements.enabledOf(
-                """{"plugin_enhancement":{"calculator":{"__enabled":"false"}}}""",
-                "calculator",
+                """{"plugin_enhancement":{"language-boost":{"__enabled":"false"}}}""",
+                "language-boost",
             ),
         )
     }
@@ -89,7 +89,7 @@ class RolePluginEnhancementsTest {
     @Test
     fun `malformed personalityJson degrades to empty without throwing`() {
         assertEquals(emptyMap<String, Map<String, String>>(), RolePluginEnhancements.of("not json"))
-        assertEquals(emptyMap<String, String>(), RolePluginEnhancements.valuesOf("", "calculator"))
-        assertTrue(RolePluginEnhancements.enabledOf("not json", "calculator"))
+        assertEquals(emptyMap<String, String>(), RolePluginEnhancements.valuesOf("", "language-boost"))
+        assertTrue(RolePluginEnhancements.enabledOf("not json", "language-boost"))
     }
 }

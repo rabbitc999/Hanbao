@@ -9,7 +9,6 @@ import com.rabbitc.hanbao.core.data.ConversationConsolidator
 import com.rabbitc.hanbao.core.data.LegacyLocalModelCleanup
 import com.rabbitc.hanbao.core.data.db.AppDatabase
 import com.rabbitc.hanbao.core.local.EmbeddedModelInstaller
-import com.rabbitc.hanbao.core.location.LocationRepository
 import com.rabbitc.hanbao.core.plugin.PluginManager
 import com.rabbitc.hanbao.core.security.AndroidApiKeyVault
 import com.rabbitc.hanbao.core.user.UserPrefs
@@ -37,12 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class CompanionApp : Application() {
 
-    // ---- 常量与后台作用域 ----
-    companion object {
-        /** 与 assets/plugins/travel-buddy/manifest.json 的 id 一致。 */
-        private const val TRAVEL_BUDDY_PLUGIN_ID = "travel-buddy"
-    }
-
+    // ---- 后台作用域 ----
     /** 应用级后台作用域：冷启动的收口任务不该跟着某个页面一起死。 */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -139,16 +133,6 @@ class CompanionApp : Application() {
             // 插件先于其他收口任务启动：内置插件展开 + 恢复用户开启的插件 + 注册工具
             runCatching { pluginManager.start() }
                 .onFailure { android.util.Log.e("PluginManager", "start failed", it) }
-            // 位置天气从设置页开关迁到插件：老用户开关还开着但插件没启用，补启用一次，
-            // 免得升级后悄悄丢了能力。幂等：插件已开就什么都不做。
-            runCatching {
-                if (LocationRepository.isEnabled(this@CompanionApp) &&
-                    !pluginManager.isEnabled(TRAVEL_BUDDY_PLUGIN_ID) &&
-                    pluginManager.allManifests().any { it.id == TRAVEL_BUDDY_PLUGIN_ID }
-                ) {
-                    pluginManager.enable(TRAVEL_BUDDY_PLUGIN_ID)
-                }
-            }.onFailure { android.util.Log.e("TravelBuddyMigration", "migrate failed", it) }
             // 清掉无效的本机模型服务与模型文件，幂等可重复跑
             LegacyLocalModelCleanup.purgeProviders(db)
             LegacyLocalModelCleanup.purgeModelFiles(filesDir)

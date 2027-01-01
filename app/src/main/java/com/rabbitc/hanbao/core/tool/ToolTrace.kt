@@ -10,11 +10,10 @@ import java.util.Locale
  * 一次工具调用的完整记录：工具名、原始参数、完整结果与执行状态。
  *
  * 由宿主在工具分发时采集：
- * - 每个插件的调用累积成一份 Markdown 文档（[ToolTraceStore]），可在插件设置页打开；
- * - 理科人设与工具箱还会把单轮对话的调用记录作为 md 文件随回复发进聊天。
+ * - 每个插件的调用累积成一份 Markdown 文档（[ToolTraceStore]），可在插件设置页打开。
  */
 data class ToolTraceEntry(
-    /** 工具名，如 calc、amap_route。 */
+    /** 工具名，如 web_search。 */
     val tool: String,
     /** 模型传入的原始参数 JSON 文本。 */
     val arguments: String,

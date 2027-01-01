@@ -1227,7 +1227,7 @@ class ChatViewModel(
                 content = input,
             )
         // 出站改写：只改发给 AI 的文本，不动落库 / 用户气泡。
-        // 石头剪刀布用它把用户出的拳瞒住 AI（用户自己仍看得见原文）。
+        // 对话内玩法插件用它把用户输入里的敏感词瞒住 AI（用户自己仍看得见原文）。
         val outboundText = pluginManager()?.onOutbound(currentRaw.content, conversationId)
             ?: currentRaw.content
         // 主动触发安全点：按用户原文评估 keyword 触发器，冷却与去重由宿主统一控制。
@@ -1323,7 +1323,7 @@ class ChatViewModel(
             userGender = userGender,
             // 角色叫我的昵称。只进动态快照，改一次不会打穿缓存前缀
             userNickname = UserPrefs.nickname(appContext),
-            // 位置 / 天气已完全迁到 travel-buddy 插件：on_prompt 用缓存 GPS 现算反查
+            // 位置 / 天气已完全迁到出行服务插件：on_prompt 用缓存 GPS 现算反查
             // 位置、读 on_timer 预抓取的天气块，统一注入动态区。App 侧不再直读注入，
             // 避免同一份数据注入两遍（DshContext 里 pluginContext 已含这两段）。
             userLocation = "",
@@ -2054,33 +2054,6 @@ class ChatViewModel(
      * 本期只收纯文本（模型不生成 docx / pdf）；文件名做路径清洗，
      * 内容上限 20 万字，避免一份超大输出把数据库和列表拖垮。
      */
-    /**
-     * 理科人设与工具箱本轮调用记录：插件设置 report_enabled 打开时，把本轮完整工具调用与结果
-     * 生成一份 Markdown 文件，随回复气泡一起落库，点开即可看到每一步的参数与返回。
-     *
-     * @param trace 本轮所有工具调用记录（含其他插件，按 pluginId 过滤）
-     * @param userInput 本轮用户提问，写进文档开头
-     */
-    private suspend fun calculatorReportFiles(
-        trace: List<ToolTraceEntry>,
-        userInput: String,
-    ): List<ReplyFile> {
-        val entries = trace.filter { it.pluginId == CALCULATOR_PLUGIN_ID }
-        if (entries.isEmpty()) return emptyList()
-        val manager = pluginManager() ?: return emptyList()
-        val setting = manager.settingsOf(CALCULATOR_PLUGIN_ID)["report_enabled"]
-        // 缺省按开启处理，与 manifest 的默认值一致；只有显式关闭才不输出。
-        if (setting == "false" || setting == "0") return emptyList()
-        val markdown = ToolTrace.render(
-            title = "理科人设与工具箱 · 工具调用记录",
-            entries = entries,
-            intro = "记录本轮对话里理科人设与工具箱的完整工具调用与结果，按调用顺序排列。",
-            userInput = userInput,
-        )
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.getDefault()).format(Date())
-        return listOf(ReplyFile("理科人设与工具箱-工具调用记录-$stamp.md", markdown))
-    }
-
     private suspend fun saveReplyFiles(files: List<ReplyFile>): List<Long> =
         withContext(Dispatchers.IO) {
             val ctx = appContext ?: return@withContext emptyList()
@@ -2211,9 +2184,7 @@ class ChatViewModel(
             }
         }
 
-        // 理科人设与工具箱本轮调用记录：按插件设置生成 md 文件，和回复正文挂在同一条消息上。
-        val reportFiles = calculatorReportFiles(toolTrace, userInput)
-        persistReply(companion, conversationId, reply, moodHint, extraFiles = reportFiles)
+        persistReply(companion, conversationId, reply, moodHint)
         if (skipBackgroundLearning) return
 
         // 关系演化同样受角色级开关约束：军师或关闭关系的角色不解析/提交 relation 指令
@@ -2359,8 +2330,6 @@ class ChatViewModel(
         private const val MAX_TOOL_ROUNDS = 4
         private const val MAX_SKILL_INJECT_CHARS = 3_000
         private const val MAX_TOOL_RESULT_CHARS = 6_000
-        /** 理科人设与工具箱插件 id：本轮调用记录 md 文件与 report_enabled 设置都按它取。 */
-        private const val CALCULATOR_PLUGIN_ID = "calculator"
         /** 消息动作无 direct_reply 时回填输入框的文本上限。 */
         private const val MESSAGE_ACTION_DRAFT_CHARS = 4_000
         /** 判断升格表态 / 明确分手降格时回看的最近消息条数。 */

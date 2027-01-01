@@ -26,7 +26,8 @@ BYTECODE_MAGIC = b"\x1bLuaT"
 SCRIPT_SRC = re.compile(r"<script[^>]+src\s*=", re.IGNORECASE)
 LINK_HREF = re.compile(r"<link[^>]+href\s*=", re.IGNORECASE)
 BRIDGE_MARKER = "companion-canvas-bridge:v1"
-SLIM_EXCLUDED = frozenset({"language-boost"})
+# 不再区分精简包与全插件包，主仓内置插件全量打包，所以两种口径期望同一集合并集为空。
+SLIM_EXCLUDED: frozenset[str] = frozenset()
 
 
 def source_plugins(all_plugin: bool) -> set[str]:
@@ -51,10 +52,11 @@ def check(apk: Path, all_plugin: bool) -> list[str]:
             for n in names
             if n.startswith(PREFIX) and len(n) > len(PREFIX)
         }
-        if actual != expected:
+        # 附加插件仓库注入的插件允许出现在包内，只要形态通过下方逐项校验；
+        # 内置插件一个都不能少，避免再次打出少插件的故障包。
+        if expected - actual:
             errors.append(
-                f"插件目录不匹配：期望 {len(expected)} 个，实际 {len(actual)} 个；"
-                f"缺少 {sorted(expected - actual)}，多余 {sorted(actual - expected)}"
+                f"缺少内置插件：期望 {len(expected)} 个，实际缺 {sorted(expected - actual)}"
             )
         for plugin in sorted(actual & expected):
             base = PREFIX + plugin + "/"

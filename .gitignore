@@ -65,11 +65,10 @@ ac_copy.db
 .plugin-data/
 
 # ================= 提示词构建产物 =================
-# 提示词唯一真相源在仓库根 prompt/（入库）；Android 放进 assets/prompts/、CLI 放进 cli/prompts/，
-# 均由 tools/sync_prompts.py 生成（Gradle syncPrompts / cli/build.rs 在构建前自动同步），
-# 属于构建产物，不入库。详见 doc/07-架构与硬约束.md。
+# 提示词唯一真相源在仓库根 prompt/（入库）；Android 放进 assets/prompts/，
+# 由 tools/sync_prompts.py 生成（Gradle syncPrompts 在构建前自动同步），
+# 属于构建产物，不入库。详见 doc/07-架构与硬约束.md。CLI 已拆为独立仓库 HanbaoCli。
 /app/src/main/assets/prompts/
-/cli/prompts/
 
 # ================= Python 工具 =================
 __pycache__/
@@ -117,3 +116,6 @@ android-llm/build-*/
 app/src/main/assets/embedded_models/
 build.local.toml
 
+
+# 已拆到独立仓库 HanbaoCli 的旧 CLI 目录，仅保留本地运行数据残留
+/cli/

@@ -4,7 +4,7 @@
 
 ## 真相源与口径
 
-- Android APK 版本 **1.0.0**，以 `app/build.gradle.kts` 的 `versionName` 为准；`versionCode` 单调不减，当前 106。App 单测 870 项、CLI 298 项全过；发布 tag 为三段式 `vX.Y.Z`，只发 GitHub Releases APK，不上架商店。
+- Android APK 版本 **1.0.0**，以 `app/build.gradle.kts` 的 `versionName` 为准；`versionCode` 单调不减，当前 106。App 单测 864 项全过；CLI 已拆到独立仓库 HanbaoCli，不再在本仓库；发布 tag 为三段式 `vX.Y.Z`，只发 GitHub Releases APK，不上架商店。
 - 插件源码真相源是根 `plugins/`，`app/src/main/assets/plugins/` 是构建产物；JNI 包名 `com.rabbitc.hanbao.lua.jni`，改 `android-lua/src/lib.rs` 必须重编两 ABI `.so` 并跑 host-test。APK 默认只装 `arm64-v8a` 一套 so（避免 x86_64 让体积膨胀），CI 用 `-PincludeX86=true` 验证 x86_64 可打包后删除验证 APK。
 - 版本号、单测项数、数据库 schema、插件名单与语音失败行为等易漂移口径集中在 `doc/08-项目口径说明.md`，其它文档链接指向、不重复列举具体值；改动时先改代码真相源，再只更新该文档一处，最后跑 `python tools/ci_gate.py` 核对门禁同步口径。
 
@@ -20,7 +20,7 @@
 8. 一插件一 LuaState 串行到 `plugin-lua` 单线程，禁止 UI 线程直接调；系统插件不可卸载，用户 zip 导入与系统内置 id 冲突禁止、与用户插件同 id 需确认覆盖。
 9. 新增或改动代码补中文 API 注释与 `// ---- 段落 ----`，说明为什么与边界；纯注释改动不夹带行为变更。
 10. 注释与展示文案禁止中文方括号引号、上游提交号；给人读的插件文档不出现算法名；提示词模板例外。
-11. 发布前必须过 `sh ci.sh`（9 项门禁），`tools/release.py` 默认自动跑门禁。
+11. 发布前必须过 `sh ci.sh`（8 项门禁），`tools/release.py` 默认自动跑门禁。
 12. 禁止强制提交（`git push --force`、`--force-with-lease`）与任何改写已推送历史的操作（rebase、reset 后强推、删除并重建远端分支）；撤销已推送提交只能用 `git revert` 追加反向提交。强制提交会重写历史，让同一批改动以新提交重新计入 GitHub 贡献，刷高提交数。
 13. 提交标题禁止使用冒号，提交信息禁止直角引号，中文冒号、英文冒号与直角引号都不行，仓库自带 `.githooks/commit-msg` 钩子本地拒绝，CI 门禁也会拦截。
 

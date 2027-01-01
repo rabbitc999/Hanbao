@@ -1,8 +1,5 @@
 package com.rabbitc.hanbao.core.plugin
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,14 +16,15 @@ class BuiltinPluginsTest {
     // 单测校验的是入库源码的完整性，所以读真相源而不是 assets。工作目录为 app/ 模块。
     private val root = File("../plugins")
     private val expectedIds = setOf(
-        "language-boost", "travel-buddy",
+        "language-boost",
         "web-search", "anniversary",
-        "gomoku", "xiangqi", "go", "rps", "calculator",
+        "gomoku",
     )
-    // 默认 APK 带核心插件、纪念日、三款棋类与calculator（棋类与纪念日标 cliOptional 仅 CLI 跳过）；
+    // 主仓内置插件只保留核心能力；理科人设与工具箱、出行服务、象棋、围棋、石头剪刀布
+    // 已拆成独立仓库，通过 build-config.toml 的附加插件仓库按需注入。
     // 其余可选插件必须标记 optional，随 --all-plugin 才打包。
     private val optionalIds = setOf(
-        "language-boost", "rps",
+        "language-boost",
     )
 
     // ---- 插件清单与入口完整性 ----
@@ -97,7 +95,7 @@ class BuiltinPluginsTest {
 
     @Test
     fun `only enhancement plugins declare roleScoped settings`() {
-        val enhancementIds = setOf("calculator", "language-boost")
+        val enhancementIds = setOf("language-boost")
         expectedIds.forEach { id ->
             val manifest = PluginManifest.loadDir(File(root, id))
             assertEquals("$id 的 promptEnhancement 声明不符合口径", id in enhancementIds, manifest.promptEnhancement)
@@ -158,170 +156,7 @@ class BuiltinPluginsTest {
         assertTrue("纪念日入口必须声明画布", anniversary.webview?.isValid == true)
     }
 
-    // ---- 位置天气与导航数据 ----
-
-    @Test
-    fun `travel buddy merges location weather prompt tools and settings`() {
-        val dir = File(root, "travel-buddy")
-        val manifest = PluginManifest.loadDir(dir)
-        assertEquals("travel-buddy", manifest.id)
-        assertEquals("出行服务", manifest.name)
-        assertTrue("出行服务走提示词增强", manifest.isPrompt)
-        assertTrue("出行服务也导出工具", manifest.isTool)
-        assertTrue("必须声明 on_prompt 钩子注入位置天气", manifest.hasHook("on_prompt"))
-        assertTrue("必须声明 on_timer 钩子刷新天气", manifest.hasHook("on_timer"))
-        assertTrue("必须声明天气定时器", manifest.timers.any { it.id == "weather" })
-        assertTrue(
-            "必须导出四个工具",
-            manifest.tools.containsAll(listOf("amap_route", "metro_route", "metro_info", "city_weather")),
-        )
-        val settingKeys = manifest.flattenSettings().map { it.key }
-        assertTrue(
-            "必须保留出行与地址设置",
-            settingKeys.containsAll(
-                listOf(
-                    "amap_key", "default_mode", "default_city", "open_in_amap", "detail",
-                    "city", "prefer", "depart_time", "use_current_as_start",
-                    "nearest_radius_m", "use_amap_address",
-                ),
-            ),
-        )
-        assertTrue(
-            "必须声明所需权限",
-            manifest.permissions.containsAll(
-                listOf(
-                    "location", "secret", "storage", "open_uri:amapuri",
-                    "network:restapi.amap.com", "network:nominatim.openstreetmap.org",
-                    "network:api.open-meteo.com",
-                    "network:geocoding-api.open-meteo.com",
-                ),
-            ),
-        )
-        assertEquals(
-            "技能文档组应包含共享文档与四个工具专属文档",
-            listOf(
-                "SKILL.md", "SKILL.amap_route.md", "SKILL.metro_route.md",
-                "SKILL.metro_info.md", "SKILL.city_weather.md",
-            ),
-            manifest.skill,
-        )
-        assertTrue("插件页要能读说明", File(dir, manifest.readme).isFile)
-        assertTrue("工具需要 SKILL", skillGroupText(dir, manifest).isNotBlank())
-        val lua = File(dir, "main.lua").readText(Charsets.UTF_8)
-        assertTrue("on_prompt 必须读缓存", lua.contains("function on_prompt"))
-        assertTrue("on_timer 必须读缓存", lua.contains("function on_timer"))
-        assertTrue("必须有 spec()", lua.contains("function spec()"))
-        assertTrue("必须有 handle()", lua.contains("function handle("))
-        assertTrue("必须有离线城市数据", File(dir, "data/cities.json").isFile)
-        assertTrue("必须有离线区县数据", File(dir, "data/districts.json").isFile)
-        assertTrue("必须有地铁城市数据", File(dir, "data/guangzhou.json").isFile)
-        assertTrue("geo 模块必须解析 JSON", File(dir, "modules/geo.lua").readText(Charsets.UTF_8).contains("json.decode"))
-        val toolLua = File(dir, "modules/city_weather.lua").readText(Charsets.UTF_8)
-        assertTrue("工具必须通过宿主发起 HTTP", toolLua.contains("host_http"))
-        assertTrue("天数必须限制在 1-7", toolLua.contains("days > 7"))
-    }
-
-    @Test
-    fun `metro data covers eighteen cities with transfer stations`() {
-        val cityFiles = mapOf(
-            "beijing" to "北京", "shanghai" to "上海", "guangzhou" to "广州", "shenzhen" to "深圳",
-            "dongguan" to "东莞", "foshan" to "佛山",
-            "nanjing" to "南京", "hefei" to "合肥", "tianjin" to "天津", "xuzhou" to "徐州",
-            "chengdu" to "成都", "suzhou" to "苏州", "zhengzhou" to "郑州", "chongqing" to "重庆",
-            "hangzhou" to "杭州", "wuhan" to "武汉", "xian" to "西安", "haerbin" to "哈尔滨",
-        )
-        cityFiles.forEach { (file, city) ->
-            val data = File(root, "travel-buddy/data/$file.json").readText(Charsets.UTF_8)
-            val obj = Json.parseToJsonElement(data).jsonObject
-            assertEquals(city, obj.getValue("city").toString().trim('"'))
-
-            val lines = obj.getValue("lines").jsonObject
-            val info = obj.getValue("info").jsonObject
-            val dirs = obj.getValue("dirs").jsonObject
-            val stations = obj.getValue("stations").jsonObject
-            val transfers = obj.getValue("transfers").jsonObject
-            val virtual = obj.getValue("virtual").jsonArray
-            assertTrue("$city needs several lines", lines.isNotEmpty())
-            // 每条线都要有可查询的元信息（metro_info 用），且刻意不含 link/image 外链字段。
-            assertEquals("$city needs line info for every line", lines.size, info.size)
-            info.values.forEach { node ->
-                val meta = node.jsonObject
-                assertTrue("$city line info needs formation", meta.containsKey("formation"))
-                assertTrue("$city line info must not carry links", !meta.containsKey("link"))
-            }
-            // 哈尔滨只有 3 条线 / 6 个方向，是源数据里最小的网络；其余城市都 ≥8。
-            val minDirs = if (city == "哈尔滨") 6 else 8
-            assertTrue("$city needs direction keys", dirs.size >= minDirs)
-            assertTrue("$city needs station coordinates", stations.size > 20)
-            assertTrue("$city needs transfer stations", transfers.isNotEmpty() || virtual.isNotEmpty())
-
-            // 方向键图里的每站至少含 [站名, 里程, 停站, 预计算运行秒数, 状态]。
-            val firstDir = dirs.values.first().jsonObject
-            val firstStation = firstDir.getValue("stations").jsonArray.first().jsonArray
-            assertTrue("$city needs precomputed run time", firstStation.size >= 5)
-
-            // 站点坐标凸包：城市自动识别靠它判断 GPS 落点，顶点须是 [lon, lat] 且在中国境内。
-            val hull = obj.getValue("hull").jsonArray
-            assertTrue("$city needs a coordinate hull", hull.size >= 3)
-            hull.forEach { vertex ->
-                val pair = vertex.jsonArray
-                assertEquals("$city hull vertex must be [lon, lat]", 2, pair.size)
-                val lon = pair[0].toString().toDouble()
-                val lat = pair[1].toString().toDouble()
-                assertTrue("$city hull lon out of range", lon in 73.0..135.0)
-                assertTrue("$city hull lat out of range", lat in 18.0..54.0)
-            }
-        }
-    }
-
-    @Test
-    fun `guangzhou line 13 uses the real Yagang terminus`() {
-        val data = File(root, "travel-buddy/data/guangzhou.json").readText(Charsets.UTF_8)
-        assertTrue("city data must not contain the obsolete 朝阳 terminus", !data.contains("朝阳"))
-        assertTrue("guangzhou line 13 terminus must be 鸦岗", data.contains("鸦岗"))
-        val obj = Json.parseToJsonElement(data).jsonObject
-        val g13 = obj.getValue("dirs").jsonObject.keys.filter { it.startsWith("G13|") }
-        assertTrue("G13 directions must exist", g13.isNotEmpty())
-        g13.forEach { key ->
-            assertTrue("G13 direction must end at 鸦岗: $key", key.contains("鸦岗"))
-        }
-        val info = obj.getValue("info").jsonObject.getValue("G13").jsonObject
-        assertEquals("13号线", info.getValue("name").toString().trim('"'))
-        assertEquals("8A", info.getValue("formation").toString().trim('"'))
-    }
-
-    @Test
-    fun `fallback geocoder exists`() {
-        assertTrue(File(root, "travel-buddy/modules/fallback.lua").isFile)
-    }
-
-    @Test
-    fun `travel buddy exports route metro and weather tools after merge`() {
-        val dir = File(root, "travel-buddy")
-        val manifest = PluginManifest.loadDir(dir)
-        assertEquals("travel-buddy", manifest.id)
-        assertEquals("出行服务", manifest.name)
-        assertEquals(setOf("amap_route", "metro_route", "metro_info", "city_weather"), manifest.tools.toSet())
-        assertTrue("current_location must be removed", "current_location" !in manifest.tools)
-        assertTrue("merge must drop cross-plugin module dependencies", manifest.moduleDependencies.isEmpty())
-        assertTrue("merged plugin owns metro and geocoder datasets", File(dir, "data/guangzhou.json").isFile)
-        val source = File(dir, "main.lua").readText(Charsets.UTF_8)
-        assertTrue("old single-tool contract needs spec()", source.contains("function spec()"))
-        assertTrue("old single-tool contract needs handle()", source.contains("function handle("))
-        assertTrue("multi-tool plugin needs specs()", source.contains("function specs()"))
-        assertTrue("multi-tool plugin needs handle_tool()", source.contains("function handle_tool("))
-        assertTrue("tools must be dispatched by name", source.contains("name == 'amap_route'")
-            && source.contains("name == 'metro_info'") && source.contains("name == 'city_weather'"))
-        // 路线、地铁、位置反查与天气模块全部在同一个插件包内。
-        listOf("amap", "fallback", "common", "routing", "geo", "weather", "city_weather").forEach { name ->
-            assertTrue("merged plugin needs modules/$name.lua", File(dir, "modules/$name.lua").isFile)
-        }
-        val skill = skillGroupText(dir, manifest)
-        assertTrue("info query must stay link-free", skill.contains("不含网页链接"))
-        assertTrue("merged skill must keep weather guidance", skill.contains("city_weather"))
-    }
-
-    // ---- 棋盘与猜拳插件 ----
+    // ---- 棋盘插件 ----
 
     @Test
     fun `board plugins stay idle until a game is opened and can be stopped`() {
@@ -367,48 +202,6 @@ class BuiltinPluginsTest {
                 && lua.contains("host_chat_set(STATE_KEY, '')"))
             assertTrue("$id must expose review summary", lua.contains("action == 'review'"))
         }
-    }
-
-    @Test
-    fun `rps plugin stays idle until the model explicitly starts a game`() {
-        val dir = File(root, "rps")
-        val manifest = PluginManifest.loadDir(dir)
-        assertEquals("rps", manifest.id)
-        assertTrue("rps must export rps_start to open a game", "rps_start" in manifest.tools)
-        assertTrue("rps must export rps_play to settle a round", "rps_play" in manifest.tools)
-        assertTrue("rps must export rps_stop to leave a game", "rps_stop" in manifest.tools)
-        assertTrue("on_prompt is needed for state-aware hints", manifest.hasHook("on_prompt"))
-        assertTrue("on_outbound is needed to hide the user move", manifest.hasHook("on_outbound"))
-        assertTrue("session-isolated move needs storage", "storage" in manifest.permissions)
-
-        val skill = skillGroupText(dir, manifest)
-        assertTrue("SKILL must say the plugin is silent by default",
-            skill.contains("默认") && skill.contains("静默"))
-        assertTrue("SKILL must gate start on an explicit user request",
-            skill.contains("rps_start") && skill.contains("用户明确"))
-
-        val lua = File(dir, "main.lua").readText(Charsets.UTF_8)
-        assertTrue("must implement on_outbound", lua.contains("function on_outbound"))
-        assertTrue("outbound rewrite must be gated by await_user",
-            lua.contains("state() ~= R.AWAIT_USER"))
-        assertTrue("must expose start / play / stop tools", lua.contains("function specs()")
-            && lua.contains("name = 'rps_start'") && lua.contains("name = 'rps_play'")
-            && lua.contains("name = 'rps_stop'"))
-        assertTrue("must let the user end a game in text", lua.contains("wants_stop(text)"))
-        assertTrue("explicit intent must load SKILL and ask for rps_start",
-            lua.contains("function wants_start(text)") && lua.contains("inject_skill = true")
-                && lua.contains("请立即调用 rps_start"))
-        assertTrue("models often write choice instead of ai; accept both",
-            lua.contains("args.ai or args.choice") && skill.contains("choice"))
-        assertTrue("game outcome must be a direct_reply so no blank second generation is needed",
-            lua.contains("direct_reply = { text = resultText }") && !lua.contains("svg ="))
-        assertTrue("rps must declare a valid HTML canvas entry",
-            "ui:webview" in manifest.permissions && manifest.webview?.isValid == true
-                && File(dir, manifest.webview!!.entry).isFile)
-        val rules = File(dir, "rps.lua").readText(Charsets.UTF_8)
-        assertFalse("rps rules must not keep legacy SVG renderers", rules.contains("<svg"))
-        assertTrue("move must live in session-isolated storage",
-            lua.contains("host_chat_get") && lua.contains("host_chat_set"))
     }
 
     // ---- 联网搜索与纪念日插件 ----

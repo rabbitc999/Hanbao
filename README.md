@@ -4,7 +4,7 @@
 
 - 聊天记录、聊天记忆都落在本机 Room 数据库；API Key 用 Android Keystore 加密
 - 除了你配置的模型服务商，没有第三方服务器参与；没有云同步、没有账号系统
-- 当前版本 **1.0.0**，指的是 Android APK 的发布版本；**不打算上架任何应用商店**，通过 GitHub Releases 直接分发 APK 供下载侧载。CLI 不单独发版，源码随 git 仓库同步更新
+- 当前版本 **1.0.0**，指的是 Android APK 的发布版本；**不打算上架任何应用商店**，通过 GitHub Releases 直接分发 APK 供下载侧载。CLI 已拆到独立仓库 [HanbaoCli](https://github.com/rabbitc999/HanbaoCli)，不随 APK 发版
 
 ## 能做什么
 
@@ -19,8 +19,8 @@
 - **角色感官** 角色编辑页的扩展设置 → 伙伴能力设置里可为耳朵（语音识别）与嘴巴（语音合成）选择服务商，系统标签排在最前，默认与大脑一致，也可指定其他模型厂商；嘴巴另提供本地离线合成与按角色选择的在线音色（含可信局域网中转站的电脑端音色清单，音色口径见 [项目口径说明](doc/08-项目口径说明.md)）；眼睛（图片识别）与手掌（文件解析）为开关，打开即跟随大脑服务，关闭则不使用该能力
 - **语音输入** 按住说话发语音消息，转写文字直接进聊天记忆；伙伴能力页顶部可按需下载本地 SenseVoice 模型包（体积见 [项目口径说明](doc/08-项目口径说明.md)），就绪时优先离线识别，未下载则把录音上传给角色耳朵选定的在线 ASR 服务（非流式），本地权重不随 APK 打包
 - **语音播报** 按角色嘴巴选定的服务整段非流式合成后播放，支持 DeepSeek、OpenAI 兼容、智谱、硅基流动、MiniMax、阿里百炼、ElevenLabs、按角色设置的自定义复刻音色，以及本地 Kokoro 离线合成（伙伴能力页按需下载模型，不联网不上传；模型与音色口径见 [项目口径说明](doc/08-项目口径说明.md)）；聊天页喇叭开关为角色级且默认关闭；选系统则使用手机自带合成
-- **插件** Lua 脚本扩展语气、工具、命令，按精简包与全插件包分发（内置名单与打包口径见 [项目口径说明](doc/08-项目口径说明.md)），包含出行服务（自动注入当前位置与天气、高德路线、十八城地铁规划与地铁信息、任意城市天气工具 `city_weather`）、联网搜索、纪念日与待办、五子棋、围棋、象棋、石头剪刀布与理科人设与工具箱（`calculator`），全插件包额外带语言增强包。数学与逻辑题通过 `calc` 表达式求值、`code` 沙箱脚本、`cas` 计算机代数系统与 `logic` 逻辑推演真实执行再作答；`cas` 覆盖化简、求导、积分、极限、级数、解方程、矩阵、积分变换、微分方程等两百多个符号运算命令并同时返回文本与 LaTeX 形式，`logic` 覆盖真值表、等值判定、化简与最小化、归结反驳证明、自然演绎检查与合一，设计参考 [VibeLang](https://github.com/rabbitc999/VibeLang)；Android 内置插件默认全部启用（白名单见 [项目口径说明](doc/08-项目口径说明.md)），终端用户可随时手动关闭；每次工具调用的完整参数与结果会写到插件设置页底部的工具调用记录 Markdown，理科人设与工具箱还会随回复附上本轮调用的 Markdown 文件，角色级提示词增强默认关闭、在角色编辑页独立维护
-- **电脑备份** 数据中心可把全部聊天数据加密备份到同一 Wi-Fi 下的电脑，也能从电脑加载最新备份；电脑端用 CLI 的 `hanbao-cli --sync` 服务（见 `cli/README.md`）
+- **插件** Lua 脚本扩展语气、工具、命令，随 APK 分发（内置名单与打包口径见 [项目口径说明](doc/08-项目口径说明.md)），主仓内置联网搜索、纪念日与待办、五子棋与语言增强包。理科人设与工具箱（[StemHanbaoPlugins](https://github.com/rabbitc999/StemHanbaoPlugins)，`calc`/`code`/`cas`/`logic` 真实计算与理工科人设）、出行服务（[TravelHanbaoPlugins](https://github.com/rabbitc999/TravelHanbaoPlugins)，位置天气注入、高德路线、十八城地铁与城市天气）、象棋（[ChineseChessHanbaoPlugins](https://github.com/rabbitc999/ChineseChessHanbaoPlugins)）、围棋（[WeiqiHanbaoPlugins](https://github.com/rabbitc999/WeiqiHanbaoPlugins)）与石头剪刀布（[RpsHanbaoPlugins](https://github.com/rabbitc999/RpsHanbaoPlugins)）已拆为独立仓库并各自发布可导入的插件 zip；在 `build-config.toml` 的 `[[build.plugin_repos]]` 填 GitHub Release 链接即可在构建 APK 时按需注入，也可在插件页直接导入 zip。数学与逻辑题通过 `calc` 表达式求值、`code` 沙箱脚本、`cas` 计算机代数系统与 `logic` 逻辑推演真实执行再作答，设计参考 [VibeLang](https://github.com/rabbitc999/VibeLang)；Android 内置插件默认全部启用（白名单见 [项目口径说明](doc/08-项目口径说明.md)），终端用户可随时手动关闭；每次工具调用的完整参数与结果会写到插件设置页底部的工具调用记录 Markdown，角色级提示词增强默认关闭、在角色编辑页独立维护
+- **电脑备份** 数据中心可把全部聊天数据加密备份到同一 Wi-Fi 下的电脑，也能从电脑加载最新备份；电脑端用独立仓库 [HanbaoCli](https://github.com/rabbitc999/HanbaoCli) 的 `hanbao-cli --sync` 服务
 - **拍照** 聊天页相机按钮直接调系统相机拍照发给角色
 - **数据与分享** 加密 `.bak` 导出导入、局域网分享角色、GitHub 版本检查、五套配色
 
@@ -41,7 +41,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 自包含构建可用根目录 `build-config.toml` 声明嵌入的本机大模型、SenseVoice / Kokoro 语音模型与预置伙伴能力，并用 `[build.native]` 选择 ONNX / LLM 两套 so；构建期写入明文 API Key 会产生敏感包，最好不要分发。具体口径见 [项目口径说明](doc/08-项目口径说明.md)。
 
-发布 tag（如 `v1.0.0`）与 GitHub Release 只对应 APK 的三段式 `versionName`，每次发行分两类资产：精简包 `Hanbao-<版本>.apk` 与全插件包 `Hanbao-<版本>-all-plugin.apk`（两者差异见 [项目口径说明](doc/08-项目口径说明.md)）。`versionCode` 与版本号字符串解耦，无论版本怎么变化都保持单调不减（只增或不变），确保侧载覆盖安装始终能识别为升级。`cli/` 下的 Rust 命令行与本机服务不单独发布版本，也不进 Release 资产；它由 git 发布同步更新，拉取最新代码后运行 `python tools/build_cli.py --release`（或 `build.sh`、`build.ps1`）自行构建即可。
+发布 tag（如 `v1.0.0`）与 GitHub Release 只对应 APK 的三段式 `versionName`，每次发行分两类资产：`Hanbao-<版本>.apk` 与 `Hanbao-<版本>-all-plugin.apk`，插件内容一致，后缀只区分原生库配置（口径见 [项目口径说明](doc/08-项目口径说明.md)）。`versionCode` 与版本号字符串解耦，无论版本怎么变化都保持单调不减（只增或不变），确保侧载覆盖安装始终能识别为升级。Rust 命令行与本机服务已拆到独立仓库 [HanbaoCli](https://github.com/rabbitc999/HanbaoCli)，不随本仓库发版，也不进 APK 的 Release 资产。
 
 ## 文档
 
@@ -52,9 +52,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - [插件开发](doc/03-插件开发.md) 插件包格式、宿主 API、工具调用协议
 - [插件 API 参考](doc/04-插件API参考.md) 钩子与 host_* 速查
 - [聊天机器人配置](doc/05-聊天机器人配置.md) QQ 机器人、微信 ClawBot、本地 API、手机备份接收、开机自启动
-- [棋类插件原理](doc/06-棋类插件原理.md) 三款棋类的规则与应手思路
+- [棋类插件原理](doc/06-棋类插件原理.md) 棋类插件的规则与应手思路
 - [架构与硬约束](doc/07-架构与硬约束.md) 红线细则、情绪关系、发布与已知坑
-- [CLI 桌面复刻](cli/README.md) Rust + Lua 的命令行伴侣，与 App 共用 `plugins/` 插件源码（默认只加载出行服务、联网搜索两个核心插件，配置 `all_plugins = true` 或启动加 `--all-plugin` 才加载五子棋、围棋、象棋、猜拳等全部插件（`cliOptional = true`）），可在电脑上复刻同一套提示词与工具调用流程。
+- [憨包 CLI 与服务器](https://github.com/rabbitc999/HanbaoCli) 独立仓库的 Rust + Lua 命令行与本地服务器，自带内置插件与提示词模板副本，可在电脑上复刻同一套提示词与工具调用流程，并提供手机局域网中转站。
 
 ## 测试
 
@@ -63,7 +63,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" ./gradlew :app:testDebug
 python tools/test_lua_stack.py plugins          # Lua 插件冒烟（lua54 解释器），无需模拟器
 ```
 
-单测 App 870 项、CLI 298 项，0 失败、0 跳过。
+单测 App 864 项，0 失败、0 跳过；CLI 在独立仓库 HanbaoCli 维护自己的测试。
 
 ## 数据与隐私
 

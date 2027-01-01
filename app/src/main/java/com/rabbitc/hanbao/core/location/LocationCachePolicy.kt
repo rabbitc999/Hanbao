@@ -8,7 +8,7 @@ package com.rabbitc.hanbao.core.location
  * 才允许重试，避免一直失败时每次进页面都空跑一遍定位。
  *
  * 数据可用期（24 小时）与刷新期（2 小时）分开——前者决定缓存还能不能用，
- * 后者决定要不要真的发请求。天气刷新节奏在 travel-buddy 插件的 on_timer 里（TTL 同口径）。
+ * 后者决定要不要真的发请求。天气刷新节奏在出行服务插件的 on_timer 里（TTL 同口径）。
  * 抽成纯函数是为了单测不依赖 Android 和系统时钟。
  */
 object LocationCachePolicy {

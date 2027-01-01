@@ -20,18 +20,18 @@ class ToolTraceTest {
             arguments = """{"expr":"1+1"}""",
             content = """{"ok":true,"tool":"calc","result":2}""",
             ok = true,
-            pluginId = "calculator",
+            pluginId = "demo-plugin",
             conversationId = 7L,
             durationMs = 12L,
             timeMillis = 1_700_000_000_000L,
         )
         val md = ToolTrace.render(
-            title = "理科人设与工具箱 · 工具调用记录",
+            title = "示例插件 · 工具调用记录",
             entries = listOf(entry),
             intro = "记录本轮完整调用",
             userInput = "1+1 等于几",
         )
-        assertTrue(md.startsWith("# 理科人设与工具箱 · 工具调用记录"))
+        assertTrue(md.startsWith("# 示例插件 · 工具调用记录"))
         assertTrue(md.contains("> 记录本轮完整调用"))
         assertTrue(md.contains("调用次数：1"))
         assertTrue(md.contains("本轮提问"))
@@ -70,12 +70,12 @@ class ToolTraceTest {
     fun `store read returns placeholder document before first call`() {
         val dir = tempDir()
         val store = ToolTraceStore(dir)
-        val md = store.read("calculator", "理科人设与工具箱 · 工具调用记录", "说明")
-        assertTrue(md.contains("# 理科人设与工具箱 · 工具调用记录"))
+        val md = store.read("demo-plugin", "示例插件 · 工具调用记录", "说明")
+        assertTrue(md.contains("# 示例插件 · 工具调用记录"))
         assertTrue(md.contains("暂无工具调用记录"))
         // 读取不落文件；ensure 才创建预览用的文件。
-        assertFalse(store.fileOf("calculator").exists())
-        val file = store.ensure("calculator", "理科人设与工具箱 · 工具调用记录", "说明")
+        assertFalse(store.fileOf("demo-plugin").exists())
+        val file = store.ensure("demo-plugin", "示例插件 · 工具调用记录", "说明")
         assertTrue(file.isFile)
         assertTrue(file.readText().contains("暂无工具调用记录"))
     }
@@ -87,21 +87,21 @@ class ToolTraceTest {
         fun entry(tool: String, arg: String, time: Long) = ToolTraceEntry(
             tool = tool, arguments = arg, content = """{"ok":true}""", ok = true, timeMillis = time,
         )
-        store.append("calculator", "理科人设与工具箱 · 工具调用记录", entry("calc", "{\"expr\":\"1\"}", 1L))
-        store.append("calculator", "理科人设与工具箱 · 工具调用记录", entry("cas", "{\"op\":\"help\"}", 2L))
-        store.append("travel-buddy", "出行服务 · 工具调用记录", entry("amap_route", "{}", 3L))
-        val calc = store.read("calculator", "理科人设与工具箱 · 工具调用记录")
-        val travel = store.read("travel-buddy", "出行服务 · 工具调用记录")
+        store.append("demo-plugin", "示例插件 · 工具调用记录", entry("calc", "{\"expr\":\"1\"}", 1L))
+        store.append("demo-plugin", "示例插件 · 工具调用记录", entry("cas", "{\"op\":\"help\"}", 2L))
+        store.append("other-plugin", "其他插件 · 工具调用记录", entry("other_tool", "{}", 3L))
+        val calc = store.read("demo-plugin", "示例插件 · 工具调用记录")
+        val travel = store.read("other-plugin", "其他插件 · 工具调用记录")
         // 最新一条排在最前，两条都在同一份文档里。
         assertTrue(calc.indexOf("cas") in 0 until calc.indexOf("calc"))
         assertTrue(calc.contains("{\"op\":\"help\"}"))
         assertTrue(calc.contains("{\"expr\":\"1\"}"))
-        assertFalse(calc.contains("amap_route"))
-        assertTrue(travel.contains("amap_route"))
+        assertFalse(calc.contains("other_tool"))
+        assertTrue(travel.contains("other_tool"))
         assertFalse(travel.contains("cas"))
         // 记录文件按插件 id 分文件，可被预览页直接打开。
-        assertTrue(store.fileOf("calculator").isFile)
-        assertTrue(store.fileOf("calculator").name.startsWith("calculator-"))
+        assertTrue(store.fileOf("demo-plugin").isFile)
+        assertTrue(store.fileOf("demo-plugin").name.startsWith("demo-plugin-"))
     }
 
     @Test
@@ -110,18 +110,18 @@ class ToolTraceTest {
         val store = ToolTraceStore(dir, maxEntries = 2, maxChars = 10_000)
         (1..4).forEach { i ->
             store.append(
-                "calculator",
-                "理科人设与工具箱 · 工具调用记录",
+                "demo-plugin",
+                "示例插件 · 工具调用记录",
                 ToolTraceEntry(tool = "calc", arguments = "{\"n\":$i}", content = "{}", ok = true),
             )
         }
-        val md = store.read("calculator", "理科人设与工具箱 · 工具调用记录")
+        val md = store.read("demo-plugin", "示例插件 · 工具调用记录")
         assertTrue(md.contains("\"n\":4"))
         assertTrue(md.contains("\"n\":3"))
         assertFalse("超出上限的旧记录应整条丢弃", md.contains("\"n\":1") || md.contains("\"n\":2"))
         assertEquals(2, Regex(Regex.escape(ToolTrace.ENTRY_MARKER)).findAll(md).count())
         // 抬头只保留一份，不在每次追加时叠加。
-        assertEquals(1, Regex("^# 理科人设与工具箱 · 工具调用记录", RegexOption.MULTILINE).findAll(md).count())
+        assertEquals(1, Regex("^# 示例插件 · 工具调用记录", RegexOption.MULTILINE).findAll(md).count())
     }
 
     @Test
@@ -129,13 +129,13 @@ class ToolTraceTest {
         val dir = tempDir()
         val store = ToolTraceStore(dir, maxEntries = 50, maxChars = 300)
         store.append(
-            "calculator",
-            "理科人设与工具箱 · 工具调用记录",
+            "demo-plugin",
+            "示例插件 · 工具调用记录",
             ToolTraceEntry(tool = "calc", arguments = "{\"a\":1}", content = "{\"r\":1}", ok = true),
         )
         store.append(
-            "calculator",
-            "理科人设与工具箱 · 工具调用记录",
+            "demo-plugin",
+            "示例插件 · 工具调用记录",
             ToolTraceEntry(
                 tool = "cas",
                 arguments = "{\"op\":\"simplify\"}",
@@ -143,7 +143,7 @@ class ToolTraceTest {
                 ok = true,
             ),
         )
-        val md = store.read("calculator", "理科人设与工具箱 · 工具调用记录")
+        val md = store.read("demo-plugin", "示例插件 · 工具调用记录")
         assertTrue(md.contains("cas"))
         assertTrue("字数超限时旧记录被整条丢弃", !md.contains("{\"a\":1}"))
     }
@@ -159,10 +159,10 @@ class ToolTraceTest {
         registry.register(
             ToolSpec(name = "calc", description = "计算", parameters = kotlinx.serialization.json.buildJsonObject { }),
         ) { call -> ToolResult(call.id, call.name, """{"ok":true,"result":"$big"}""") }
-        registry.dispatch(ToolCall("c1", "calc", """{"expr":"1+1"}"""), pluginId = "calculator")
+        registry.dispatch(ToolCall("c1", "calc", """{"expr":"1+1"}"""), pluginId = "demo-plugin")
         val (call, result, pluginId) = captured!!
         assertEquals("""{"expr":"1+1"}""", call.arguments)
-        assertEquals("calculator", pluginId)
+        assertEquals("demo-plugin", pluginId)
         assertEquals("""{"ok":true,"result":"$big"}""", result.content)
         assertTrue(result.ok)
     }

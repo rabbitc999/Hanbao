@@ -468,7 +468,7 @@ class ChatActivity : AppCompatActivity() {
             renderHeader()
         }
         // 位置只在活跃时刻采集 GPS，受 2 小时节流；坐标→城市/区县的反查与天气
-        // 已迁到 travel-buddy 插件：插件 on_timer 按位移/TTL 拉天气，on_prompt 只读缓存。
+        // 已迁到出行服务插件：插件 on_timer 按位移/TTL 拉天气，on_prompt 只读缓存。
         // 刚打开开关时的即时定位由插件页带 force 完成。
         if (LocationRepository.isEnabled(this)) {
             lifecycleScope.launch {

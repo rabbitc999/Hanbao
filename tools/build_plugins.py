@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """把项目根 `plugins/`（源码真相源）构建到 `app/src/main/assets/plugins/`（随 APK 打包）。
 
-Android 精简包打包除语言增强包（language-boost）外的全部内置插件（含石头剪刀布），
-全插件包再额外带上 language-boost；`--all-plugin` 走全插件包口径。
-`optional` / `cliOptional` 只影响 CLI 默认加载口径（过滤在 `cli/src/plugin/engine.rs` 独立实现）。
+主仓内置插件全部打包进 APK，不再区分精简包与全插件包；`--all-plugin` 仅为兼容旧命令保留。
+其它仓库的插件（理科人设与工具箱、出行服务、棋类、石头剪刀布等）按 build-config.toml 的
+`[[build.plugin_repos]]` 在构建期拉取合并。
+`optional` / `cliOptional` 只影响 CLI 默认加载口径（过滤在独立仓库 HanbaoCli 的 `src/plugin/engine.rs` 独立实现）。
 
 清单优先读 `manifest.toml`（与每插件的 `string.lua` 长文案配套），兼容第三方 `manifest.json`。
 
@@ -30,10 +31,9 @@ HTML 画布（替代旧 SVG 画布）：插件目录若有 `web/index.html`，ma
 与 Android `CanvasProtocol.htmlAllowed()` 和 CLI 同源校验保持一致。
 
 用法：
-    python tools/build_plugins.py            # 默认 debug，精简包（全部内置插件，不含语言增强包）
+    python tools/build_plugins.py            # 默认 debug，全部内置插件
     python tools/build_plugins.py debug
     python tools/build_plugins.py release
-    python tools/build_plugins.py release --all-plugin          # 全插件包，额外带上语言增强包
     python tools/build_plugins.py release --luac /path/to/luac54
 """
 
@@ -151,8 +151,9 @@ def find_luac(explicit: str | None) -> Path | None:
 
 
 MANIFEST_NAMES = ("manifest.toml", "manifest.json")
-# 精简包（不带 --all-plugin）唯一排除的内置插件：语言增强包只进全插件包。
-SLIM_EXCLUDED_PLUGINS = frozenset({"language-boost"})
+# 不再区分精简包与全插件包：主仓内置插件全部打包，language-boost 也在包内。
+# 这个集合保留为空集，只是为了让 ensure_source 的跳过分支与旧调用点不必改签名。
+SLIM_EXCLUDED_PLUGINS: frozenset[str] = frozenset()
 
 
 def find_manifest(plugin_dir: Path) -> Path | None:
@@ -166,8 +167,8 @@ def find_manifest(plugin_dir: Path) -> Path | None:
 def ensure_source(all_plugin: bool) -> tuple[list[Path], list[str]]:
     """校验插件源码目录，返回按名称排序的待打包插件与跳过的插件名。
 
-    精简包打包除 `SLIM_EXCLUDED_PLUGINS`（language-boost）外的全部内置插件，石头剪刀布随精简包携带；
-    `--all-plugin` 时全量打包。manifest 读不出来时直接报错，避免坏清单被静默漏打进包。
+    主仓内置插件全量打包，是否传 `--all-plugin` 都不再改变插件集合（参数仅为兼容旧命令保留）；
+    manifest 读不出来时直接报错，避免坏清单被静默漏打进包。
     """
     if not SRC.is_dir():
         raise SystemExit(f"插件源码目录不存在: {SRC}")
@@ -215,6 +216,23 @@ def clean_dir(path: Path) -> None:
 def clean_dest() -> None:
     """清空并重建 assets 插件目标目录，避免残留旧插件文件。"""
     clean_dir(DST)
+
+
+def merge_extra_plugins(stage: Path) -> None:
+    """把 build-config.toml 声明的附加插件仓库合并进暂存目录。
+
+    附加插件已是 release 形态（入口字节码与单文件画布），不经 luac 重编；
+    与内置插件共用同一次原子切换，保证外部扫描不会看到半截资产。
+    """
+    try:
+        from sync_extra_plugins import fetch_all
+    except ImportError:
+        return
+    for plugin_dir in fetch_all():
+        target = stage / plugin_dir.name
+        remove_path(target)
+        shutil.copytree(plugin_dir, target)
+        print(f"[build_plugins] 附加插件 {plugin_dir.name} -> assets/plugins/{plugin_dir.name}")
 
 
 def publish_stage() -> None:
@@ -519,16 +537,15 @@ def build(mode: str, luac_explicit: str | None, all_plugin: bool = False) -> Non
 
     if staging.exists():
         shutil.rmtree(staging)
+    merge_extra_plugins(STAGE)
     publish_stage()
     total = len(plugins)
-    scope = "全插件包" if all_plugin else "精简包"
     print(
-        f"[build_plugins] mode={mode} 插件 {total} 个（{scope}），编译入口 {compiled} 个，"
+        f"[build_plugins] mode={mode} 插件 {total} 个（全部内置插件），编译入口 {compiled} 个，"
         f"输出 -> {DST.relative_to(ROOT)}"
     )
     if skipped:
         print(f"[build_plugins] 跳过 {len(skipped)} 个插件：{', '.join(skipped)}")
-        print("[build_plugins] 需要语言增强包请用全插件包口径（--all-plugin）")
 
 
 def main() -> int:
@@ -551,7 +568,7 @@ def main() -> int:
     parser.add_argument(
         "--all-plugin",
         action="store_true",
-        help="走全插件包口径：在精简包基础上额外打包 language-boost",
+        help="兼容旧命令保留：当前内置插件全量打包，不再区分精简包与全插件包",
     )
     args = parser.parse_args()
     build(args.mode, args.luac, args.all_plugin)
