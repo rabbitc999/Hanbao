@@ -237,11 +237,6 @@ class MainActivity : AppCompatActivity() {
             popup.dismiss()
             startActivity(CompanionEditActivity.intent(this, 0L))
         }
-        // 和空态里那个按钮走同一段逻辑（同一份确认文案、同一份示例人设）
-        content.rowAddSamples.setOnClickListener {
-            popup.dismiss()
-            confirmAddSamples()
-        }
         content.rowImportCompanion.setOnClickListener {
             popup.dismiss()
             importPicker.launch(arrayOf("*/*"))

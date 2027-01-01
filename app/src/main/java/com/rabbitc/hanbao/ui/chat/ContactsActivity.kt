@@ -146,10 +146,6 @@ class ContactsActivity : AppCompatActivity() {
             popup.dismiss()
             startActivity(CompanionEditActivity.intent(this, 0L))
         }
-        content.rowAddSamples.setOnClickListener {
-            popup.dismiss()
-            lifecycleScope.launch { SampleCompanions.addAll(db.companionDao()) }
-        }
         content.rowImportCompanion.setOnClickListener {
             popup.dismiss()
             importPicker.launch(arrayOf("*/*"))
