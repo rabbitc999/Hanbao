@@ -52,7 +52,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Companion"
         android:usesCleartextTraffic="true">
-        <!-- 启动页：白底应用图标 + 渐变应用名，至少停留 5 秒并预热消息缓存 -->
+        <!-- 启动页：白底应用图标 + 渐变应用名，至少停留 500 毫秒并预热消息缓存 -->
         <activity
             android:name=".ui.onboarding.SplashActivity"
             android:exported="true"

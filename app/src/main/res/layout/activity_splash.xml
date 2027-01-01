@@ -3,7 +3,7 @@
   启动页：白底 + 聊天背景色柔和光晕装饰；居中保留手机聊天页面（ic_splash_phone_frame），
   屏幕中央叠 AI 超分后的原始兔子 PNG（ic_launcher_art，不再用矢量画兔子），下方手写体憨包。
   光晕和气泡跟着 SplashActivity 套上的聊天背景 overlay走；浅灰 / 自定义聊天背景回落蓝色渐变。
-  停留时间由 SplashActivity 控制：至少 5 秒，且缓存预热完成才进首页/引导页。
+  停留时间由 SplashActivity 控制：至少 500 毫秒，且缓存预热完成才进首页/引导页。
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"

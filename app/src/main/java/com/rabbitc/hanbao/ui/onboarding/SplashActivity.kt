@@ -24,7 +24,7 @@ import kotlinx.coroutines.runBlocking
  * 配色口径：跟聊天背景走，不跟主题配色走。樱花主题配浅灰 / 自定义聊天背景时
  * 显示蓝色渐变是约定，不是串色；只有聊天背景选了粉 / 绿 / 紫渐变才换对应色。
  *
- * 停留时间 = max(最短展示 5 秒, 缓存预热完成)。预加载在后台跑，不阻塞 UI：
+ * 停留时间 = max(最短展示 500 毫秒, 缓存预热完成)。预加载在后台跑，不阻塞 UI：
  * 把每个会话最近 [RecentMessageCache.PRELOAD_LIMIT] 条消息读进内存，供聊天页 / 查找页首帧加速。
  * 两者都满足后进 [OnboardingActivity]——它内部按 seen 标记决定显示引导还是直接进首页。
  */
@@ -78,7 +78,7 @@ class SplashActivity : AppCompatActivity() {
 
     companion object {
         // ---- 最短展示时长 ----
-        /** 最短展示时长：加载再快也停留 5 秒。 */
-        private const val MIN_DISPLAY_MS = 5_000L
+        /** 最短展示时长：加载再快也停留 500 毫秒。 */
+        private const val MIN_DISPLAY_MS = 500L
     }
 }
