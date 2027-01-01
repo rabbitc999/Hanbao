@@ -195,6 +195,10 @@ def check_secrets() -> None:
 # ---------- 2. 版本口径一致 ----------
 
 
+# 旧仓库名（改名 HanbaoApp 之前）不允许残留在追踪文件里，HanbaoApp 本身不算命中。
+OLD_REPO_RE = re.compile(r"rabbitc999/(?:AiCompanion|Hanbao)(?![A-Za-z])")
+
+
 def check_versions() -> None:
     """核对 versionName、单测项数、仓库链接等跨文件口径，避免补丁式文档漂移。"""
     step("版本与文档一致性")
@@ -225,10 +229,10 @@ def check_versions() -> None:
     updater = (
         ROOT / "app/src/main/java/com/rabbitc/hanbao/core/update/UpdateChecker.kt"
     )
-    if 'const val REPO = "rabbitc999/Hanbao"' not in updater.read_text(
+    if 'const val REPO = "rabbitc999/HanbaoApp"' not in updater.read_text(
         encoding="utf-8"
     ):
-        fail("UpdateChecker.REPO 不是 rabbitc999/Hanbao，更新检查会 404")
+        fail("UpdateChecker.REPO 不是 rabbitc999/HanbaoApp，更新检查会 404")
     raw = subprocess.run(
         ["git", "-C", str(ROOT), "ls-files", "-z"],
         capture_output=True,
@@ -248,10 +252,10 @@ def check_versions() -> None:
         if rel == "tools/ci_gate.py":
             # 门禁脚本本身写有旧仓库名用于拦截，跳过自身
             continue
-        if "rabbitc999/AiCompanion" in p.read_text(encoding="utf-8", errors="ignore"):
+        if OLD_REPO_RE.search(p.read_text(encoding="utf-8", errors="ignore")):
             stale.append(rel)
     if stale:
-        fail("追踪文件仍指向旧仓库 rabbitc999/AiCompanion：" + ", ".join(stale))
+        fail("追踪文件仍指向旧仓库 rabbitc999/AiCompanion 或 rabbitc999/Hanbao：" + ", ".join(stale))
     print(
         f"版本口径一致：{version}，App 单测口径 {APP_TEST_COUNT} 项，仓库链接一致",
         flush=True,

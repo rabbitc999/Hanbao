@@ -35,7 +35,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 第一次使用时，消息页右上角齿轮 → 伙伴能力 → 新建（填 baseUrl、模型名、API Key）→ 右上角＋新建角色 → 开始聊天。标题栏≡进聊天设置。
 
-关于下载安装，本项目不打算上架 Google Play、各应用商店、App Store，只在 [GitHub Releases](https://github.com/rabbitc999/Hanbao/releases) 发布 APK。手机下载后点开安装，系统提示"未知来源"时放行即可；首次安装不建议卸载旧包，直接覆盖以保留聊天数据。
+关于下载安装，本项目不打算上架 Google Play、各应用商店、App Store，只在 [GitHub Releases](https://github.com/rabbitc999/HanbaoApp/releases) 发布 APK。手机下载后点开安装，系统提示"未知来源"时放行即可；首次安装不建议卸载旧包，直接覆盖以保留聊天数据。
 
 正式版用 `keystore/hanbao-release.jks` 签名，密码写在仓库根的 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`，和 keystore 一起被 `.gitignore` 排除、不入库）；缺少 keystore 或密码时 release 构建会直接失败，不再回落到 Android Debug 证书。
 

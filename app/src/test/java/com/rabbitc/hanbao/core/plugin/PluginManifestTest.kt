@@ -14,7 +14,7 @@ class PluginManifestTest {
           "name": "傲娇语气包",
           "version": "1.0.0",
           "license": "MIT",
-          "licenseUrl": "https://github.com/rabbitc999/Hanbao/blob/main/LICENSE",
+          "licenseUrl": "https://github.com/rabbitc999/HanbaoApp/blob/main/LICENSE",
           "kind": ["prompt"],
           "hooks": ["on_prompt"],
           "permissions": ["secret"],
@@ -50,7 +50,7 @@ class PluginManifestTest {
         // 老版单字符串写法归一成列表，避免旧插件读取时直接解析失败。
         assertEquals(listOf("SKILL.md"), m.skill)
         assertEquals("MIT", m.license)
-        assertEquals("https://github.com/rabbitc999/Hanbao/blob/main/LICENSE", m.licenseUrl)
+        assertEquals("https://github.com/rabbitc999/HanbaoApp/blob/main/LICENSE", m.licenseUrl)
     }
 
     @Test

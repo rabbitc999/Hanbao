@@ -137,7 +137,7 @@ class AboutActivity : AppCompatActivity() {
         fun intent(context: Context): Intent = Intent(context, AboutActivity::class.java)
 
         private const val AUTHOR = "小兔糖糖_OvO"
-        private const val REPO_URL = "https://github.com/rabbitc999/Hanbao"
+        private const val REPO_URL = "https://github.com/rabbitc999/HanbaoApp"
         private const val BILI_UID = "291318539"
     }
 }
