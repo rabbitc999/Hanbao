@@ -25,7 +25,7 @@ import com.rabbitc.hanbao.ui.MetroInsets
 import kotlinx.coroutines.launch
 
 /**
- * AI 服务配置页（独立 Activity）。
+ *伙伴能力配置页（独立 Activity）。
  *
  * 把原来塞在对话框里的表单搬成整页，字段多也不会挤在一起：
  * 预设服务商 → 名称 / Base URL / 模型 → API Key → 最大输出 → 能力开关。
@@ -191,7 +191,7 @@ class ProviderEditActivity : AppCompatActivity() {
     private fun bindValues(item: AiProviderEntity?) {
         // 整页 setText / isChecked 回填期间关掉自动保存，避免刚读出的配置被当成用户改动写回去。
         loading = true
-        binding.title.text = if (item == null) "添加 AI 服务" else "编辑 AI 服务"
+        binding.title.text = if (item == null) "添加伙伴能力" else "编辑伙伴能力"
         val first = ProviderPresets.all.first()
 
         binding.nameInput.setText(item?.name ?: first.name)
@@ -321,7 +321,7 @@ class ProviderEditActivity : AppCompatActivity() {
             // 回填落库后的实体与 Key 明文：后续自动保存走更新，且不会重复轮换密钥。
             existing = saved
             savedApiKey = typedKey.ifBlank { null }
-            binding.title.text = "编辑 AI 服务"
+            binding.title.text = "编辑伙伴能力"
             // 先解锁再补跑，否则 saveAgain 会被 saving 挡住。
             saving = false
             if (created) toast("已添加服务${saved.name}")

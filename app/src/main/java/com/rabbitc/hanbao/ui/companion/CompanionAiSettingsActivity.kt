@@ -168,7 +168,7 @@ class CompanionAiSettingsActivity : AppCompatActivity() {
 
     /**
      * 回到前台时核对本地音色就绪状态与中转站配置是否变化。
-     * 用户可能刚从 AI 服务页下载了 Kokoro 模型或改了中转站，这里重铺音色提示与选项。
+     * 用户可能刚从伙伴能力页下载了 Kokoro 模型或改了中转站，这里重铺音色提示与选项。
      */
     override fun onResume() {
         super.onResume()

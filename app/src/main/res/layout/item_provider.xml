@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AI 服务卡片：名称/默认标记 + 模型 + Base URL + 思考模式 + 四个操作。 -->
+<!--伙伴能力卡片：名称/默认标记 + 模型 + Base URL + 思考模式 + 四个操作。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     style="@style/QqCard">
 

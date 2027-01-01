@@ -145,14 +145,14 @@ object ProviderCapabilityBridge {
      */
     fun assertFileParsing(endpoint: AiEndpointConfig, name: String): String {
         if (!endpoint.supportsFileParsing) {
-            throw AiException.BadRequest("文件识别只走服务商：请先在 AI 服务页开启模型文件解析")
+            throw AiException.BadRequest("文件识别只走服务商：请先在伙伴能力页开启模型文件解析")
         }
         val ext = name.substringAfterLast('.', "").lowercase()
         if (ext !in FILE_EXTENSIONS) {
             throw AiException.BadRequest("服务商文件解析暂不支持 .$ext 格式")
         }
         if (filesUrl(endpoint.baseUrl).isBlank()) {
-            throw AiException.BadRequest("当前 AI 服务未声明 Files API，无法上传文件")
+            throw AiException.BadRequest("当前服务商未声明 Files API，无法上传文件")
         }
         return purposeFor(name)
     }
@@ -194,7 +194,7 @@ object ProviderCapabilityBridge {
     /**
      * 从当前 AI 端点推导语音识别接口；未声明、非 https 或不认识的服务返回 null（fail-closed）。
      *
-     * 只走能力桥接面：用户必须在 AI 服务页开启语音识别，且服务商目录明确公开 ASR 协议，
+     * 只走能力桥接面：用户必须在伙伴能力页开启语音识别，且服务商目录明确公开 ASR 协议，
      * 才允许把录音上传给该服务商；绝不对未知中转猜测接口路径。
      */
     fun resolveAsr(endpoint: AiEndpointConfig): AsrEndpoint? {
@@ -202,7 +202,7 @@ object ProviderCapabilityBridge {
         val base = endpoint.baseUrl.trim().trimEnd('/')
         if ('@' in base.substringAfter("://").substringBefore('/')) return null
         // 可信局域网中转站：ASR 走 OpenAI 兼容 multipart，由 CLI 按上游协议转发；
-        // 仍需在 AI 服务页明确打开语音识别开关且持有 Bearer token，不猜公网未知中转。
+        // 仍需在伙伴能力页明确打开语音识别开关且持有 Bearer token，不猜公网未知中转。
         trustedRelayRoot(base)?.let { root ->
             return AsrEndpoint(
                 protocol = AsrProtocol.OPENAI_TRANSCRIPTIONS,
@@ -259,7 +259,7 @@ object ProviderCapabilityBridge {
     /**
      * 从当前 AI 端点推导语音合成接口；未声明、非 https 或目录未公开 TTS 协议时返回 null（fail-closed）。
      *
-     * 与 [resolveAsr] 同一条硬规则：用户必须在 AI 服务页开启语音合成，
+     * 与 [resolveAsr] 同一条硬规则：用户必须在伙伴能力页开启语音合成，
      * 且服务商目录明确公开 TTS 协议，才允许把朗读文本上传给该服务商。
      */
     fun resolveTts(endpoint: AiEndpointConfig): TtsEndpoint? {

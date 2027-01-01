@@ -41,7 +41,7 @@ sealed interface LocalAsrState {
 /**
  * 本地语音识别模型包下载器，进程内单例。
  *
- * 下载协程跑在独立的 IO 作用域：用户离开 AI 服务页后下载继续，回到页面重新订阅
+ * 下载协程跑在独立的 IO 作用域：用户离开伙伴能力页后下载继续，回到页面重新订阅
  * [state] 就能接上进度。模型权重支持 Range 断点续传，词表体积小每次整份重下；
  * 落盘前先写 .part，校验大小与 SHA-256 通过后才改名成正式文件，避免半截模型被当成可用。
  * 单文件下载与校验细节由 [ModelFileDownloader] 提供。
@@ -51,7 +51,7 @@ object SenseVoiceDownloader {
     // ---- 状态与并发 ----
     private val _state = MutableStateFlow<LocalAsrState>(LocalAsrState.NotDownloaded)
 
-    /** 当前下载状态，供 AI 服务页卡片订阅。 */
+    /** 当前下载状态，供伙伴能力页卡片订阅。 */
     val state: StateFlow<LocalAsrState> = _state.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

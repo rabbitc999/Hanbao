@@ -12,7 +12,7 @@ import com.rabbitc.hanbao.core.data.db.AiProviderEntity
 import com.rabbitc.hanbao.core.local.LocalLlmProtocol
 import com.rabbitc.hanbao.databinding.ItemProviderBinding
 
-/** AI 服务卡片列表。 */
+/**伙伴能力卡片列表。 */
 class ProviderAdapter(
     private val onDefault: (AiProviderEntity) -> Unit,
     private val onTest: (AiProviderEntity) -> Unit,

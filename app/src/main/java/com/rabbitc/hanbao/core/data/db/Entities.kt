@@ -15,7 +15,7 @@ data class CompanionEntity(
     val avatarUri: String? = null,
     /** 人格设定 JSON：互动风格/关系动态/情绪特征/对话表达标签 + 强度滑块 + 关系类型 + 扮演资料。 */
     val personalityJson: String = "{}",
-    /** 绑定的 AI 服务配置 id，0 表示使用默认服务。 */
+    /** 绑定的伙伴能力配置 id，0 表示使用默认服务。 */
     val boundProviderId: Long = 0,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
@@ -37,19 +37,19 @@ data class CompanionEntity(
     /** 历史文件解析覆盖列；已停用并由 [handProviderId] 接管，解析时恒按 -1 处理。 */
     val aiFileParsingOverride: Int = -1,
     /**
-     * 角色耳朵（ASR 服务）：0 = 默认与大脑一致，-1 = 不使用，>0 = 指定 AI 服务 id。
+     * 角色耳朵（ASR 服务）：0 = 默认与大脑一致，-1 = 不使用，>0 = 指定伙伴能力 id。
      */
     val earProviderId: Long = 0L,
     /**
-     * 角色眼睛（图片识别服务）：0 = 默认与大脑一致，-1 = 不使用，>0 = 指定 AI 服务 id。
+     * 角色眼睛（图片识别服务）：0 = 默认与大脑一致，-1 = 不使用，>0 = 指定伙伴能力 id。
      */
     val eyeProviderId: Long = 0L,
     /**
-     * 角色手掌（文件解析服务）：0 = 默认与大脑一致，-1 = 不使用，>0 = 指定 AI 服务 id。
+     * 角色手掌（文件解析服务）：0 = 默认与大脑一致，-1 = 不使用，>0 = 指定伙伴能力 id。
      */
     val handProviderId: Long = 0L,
     /**
-     * 角色嘴巴（语音合成服务）：0 = 默认与大脑一致，-1 = 不使用，>0 = 指定 AI 服务 id。
+     * 角色嘴巴（语音合成服务）：0 = 默认与大脑一致，-1 = 不使用，>0 = 指定伙伴能力 id。
      */
     val mouthProviderId: Long = 0L,
 )
@@ -301,7 +301,7 @@ data class InsightHistoryEntity(
     val updatedAt: Long = System.currentTimeMillis(),
 )
 
-// ---- 应用设置与 AI 服务 ----
+// ---- 应用设置与伙伴能力 ----
 /** 简单键值设置。 */
 @Serializable
 @Entity(tableName = "app_settings")
@@ -310,7 +310,7 @@ data class AppSettingsEntity(
     val value: String,
 )
 
-/** AI 服务配置。API Key 以加密引用形式保存在 apiKeyRef，不落明文。 */
+/**伙伴能力配置。API Key 以加密引用形式保存在 apiKeyRef，不落明文。 */
 @Serializable
 @Entity(tableName = "ai_providers")
 data class AiProviderEntity(

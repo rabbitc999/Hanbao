@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 启动时余额巡检：找出正在被机器人使用、且余额见底的 AI 服务。
+ * 启动时余额巡检：找出正在被机器人使用、且余额见底的伙伴能力。
  *
  * 只查在用的服务（默认服务 + 机器人显式绑定的服务，去重），不查用户加着玩但没绑给任何人的；
  * 单个服务查失败（Key 失效 / 无余额接口 / 网络不通）就跳过，不打扰用户——余额提醒是好心，

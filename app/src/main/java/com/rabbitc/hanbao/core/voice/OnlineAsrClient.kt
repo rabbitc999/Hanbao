@@ -8,7 +8,7 @@ import okhttp3.OkHttpClient
 /**
  * 在线语音识别客户端工厂。
  *
- * 唯一入口是 [ProviderCapabilityBridge.resolveAsr]：只有 AI 服务页开启语音识别、
+ * 唯一入口是 [ProviderCapabilityBridge.resolveAsr]：只有伙伴能力页开启语音识别、
  * 服务商目录公开了 ASR 协议且端点为合法 https 时，才创建对应实现；
  * 其余情况返回 null，由聊天页降级系统识别。Key 从 [AiEndpointConfig.apiKey] 运行时注入，
  * 不进任何静态字段、日志或构造参数记录。
@@ -16,9 +16,9 @@ import okhttp3.OkHttpClient
 object OnlineAsrClient {
 
     /**
-     * 按当前 AI 服务配置创建非流式转写器。
+     * 按当前伙伴能力配置创建非流式转写器。
      *
-     * @param endpoint 已解析的当前角色 AI 服务端点（含 Keystore 解密出的 Key）
+     * @param endpoint 已解析的当前角色伙伴能力端点（含 Keystore 解密出的 Key）
      * @param client 可选 OkHttpClient，单测可注入 MockWebServer 客户端
      * @return 支持则返回实现，否则 null
      */

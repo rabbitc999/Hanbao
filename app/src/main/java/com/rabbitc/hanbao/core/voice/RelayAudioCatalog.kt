@@ -53,7 +53,7 @@ object RelayAudioCatalog {
     // ---- 拉取与解析 ----
     /**
      * 拉取中转站语音清单；非可信中转站、缺 token 或请求失败都返回 null。
-     * @param endpoint 已解密的 AI 服务端点
+     * @param endpoint 已解密的伙伴能力端点
      */
     suspend fun fetch(endpoint: AiEndpointConfig): RelayAudioModels? = withContext(Dispatchers.IO) {
         val root = ProviderCapabilityBridge.trustedRelayRoot(endpoint.baseUrl) ?: return@withContext null

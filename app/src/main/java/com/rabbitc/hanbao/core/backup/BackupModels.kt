@@ -18,7 +18,7 @@ import com.rabbitc.hanbao.core.data.db.SoulInsightEntity
  * `.bak` 信封。API Key 不包含在内。
  *
  * v2 起导出全量（全部角色 + 全部会话/消息），并把心情事件、
- * 收藏、附件、设置、自定义性格标签都纳入备份；AI 服务配置刻意不导出（Key 永不落盘）。
+ * 收藏、附件、设置、自定义性格标签都纳入备份；伙伴能力配置刻意不导出（Key 永不落盘）。
  * 所有字段保留默认值，读写两侧都安全忽略未知字段。
  */
 @Serializable
@@ -33,7 +33,7 @@ data class BackupEnvelope(
     val soulInsights: List<SoulInsightEntity> = emptyList(),
     val insightHistory: List<InsightHistoryEntity> = emptyList(),
     val attachments: List<AttachmentEntity> = emptyList(),
-    /** 备份里的 AI 服务配置；导出恒为空，导入时按需恢复。 */
+    /** 备份里的伙伴能力配置；导出恒为空，导入时按需恢复。 */
     val providers: List<BackupProvider> = emptyList(),
     val moodEvents: List<MoodEventEntity> = emptyList(),
     val favorites: List<FavoriteEntity> = emptyList(),

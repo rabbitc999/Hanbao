@@ -9,7 +9,7 @@ import android.content.Context
  * 一个角色想听有声回复不应该让另一个角色也跟着出声。按 companionId 分键落 SharedPreferences，
  * 不碰数据库 schema，聊天页喇叭图标切换只影响当前角色。
  *
- * 具体用哪一路合成由角色嘴巴（语音合成）决定：系统默认合成或角色选定的在线 AI 服务，
+ * 具体用哪一路合成由角色嘴巴（语音合成）决定：系统默认合成或角色选定的在线伙伴能力，
  * 这里只管出不出声，不管谁发声。
  */
 object VoiceSettings {

@@ -96,7 +96,7 @@
             android:exported="false"
             android:screenOrientation="portrait" />
 
-        <!-- 设置（一级页）与 AI 服务（设置的下一层）都是独立 Activity -->
+        <!-- 设置（一级页）与伙伴能力（设置的下一层）都是独立 Activity -->
         <activity
             android:name=".ui.settings.SettingsActivity"
             android:exported="false"

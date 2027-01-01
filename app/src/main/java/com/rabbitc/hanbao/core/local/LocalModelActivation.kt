@@ -5,11 +5,11 @@ import com.rabbitc.hanbao.core.data.db.AiProviderEntity
 import com.rabbitc.hanbao.core.data.db.AppDatabase
 
 /**
- * 本机模型档位与 AI 服务行的衔接。
+ * 本机模型档位与伙伴能力行的衔接。
  *
- * 启用的档位落成一条协议为 [LocalLlmProtocol.PROTOCOL] 的 AI 服务行：
+ * 启用的档位落成一条协议为 [LocalLlmProtocol.PROTOCOL] 的伙伴能力行：
  * baseUrl 存模型主文件绝对路径，model 存档位 id。角色绑定、默认服务、
- * 聊天解析全部复用现有 AI 服务链路，不做第二套状态。
+ * 聊天解析全部复用现有伙伴能力链路，不做第二套状态。
  */
 object LocalModelActivation {
 
@@ -31,7 +31,7 @@ object LocalModelActivation {
             id = existing?.id ?: 0L,
             name = "${spec.title}",
             protocol = LocalLlmProtocol.PROTOCOL,
-            // 本机端点把模型主文件路径放在 baseUrl；AI 服务页展示时换成"本机模型文件"
+            // 本机端点把模型主文件路径放在 baseUrl；伙伴能力页展示时换成"本机模型文件"
             baseUrl = mainFile.absolutePath,
             model = spec.id,
             maxOutputTokens = LocalModelCatalog.DEFAULT_MAX_OUTPUT_TOKENS,

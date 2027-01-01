@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * AI 服务页。预设服务商仍可全字段改写为自定义服务；
+ *伙伴能力页。预设服务商仍可全字段改写为自定义服务；
  * API Key 交由 ViewModel 走 Android Keystore 加密后只存引用。
  *
  * 从设置页的 Fragment 改成独立 Activity：它有自己的返回=回设置语义，
@@ -96,7 +96,7 @@ class ProvidersActivity : AppCompatActivity() {
         binding.list.layoutManager = LinearLayoutManager(this)
         binding.list.adapter = adapter
         binding.btnAdd.setOnClickListener { openEditor(null) }
-        // AI 服务是设置页的下一层，返回就是关掉这一页
+        //伙伴能力是设置页的下一层，返回就是关掉这一页
         binding.btnBack.setOnClickListener { finish() }
         // 本地语音识别包卡片：按当前状态切换为下载 / 取消 / 删除
         binding.localAsrAction.setOnClickListener {

@@ -57,7 +57,7 @@ class OpenAiCompatibleTranscriber(
             }
             val apiKey = apiKeyProvider()
             if (apiKey.isBlank()) {
-                throw OnlineTranscriber.TranscribeException(401, "语音识别密钥无效，请检查 AI 服务配置")
+                throw OnlineTranscriber.TranscribeException(401, "语音识别密钥无效，请检查伙伴能力配置")
             }
             val body = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)

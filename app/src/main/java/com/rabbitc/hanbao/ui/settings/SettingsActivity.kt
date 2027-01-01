@@ -23,6 +23,7 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.rabbitc.hanbao.BuildConfig
 import com.rabbitc.hanbao.R
+import com.rabbitc.hanbao.core.NativeFeatures
 import com.rabbitc.hanbao.core.theme.ThemeStyle
 import com.rabbitc.hanbao.core.user.UserPrefs
 import com.rabbitc.hanbao.databinding.ActivitySettingsBinding
@@ -37,7 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 设置页：我的信息 / 主动消息 / AI 服务 / 数据中心 / 分享 / 更新 / 关于。
+ * 设置页：我的信息 / 主动消息 / 伙伴能力 / 数据中心 / 分享 / 更新 / 关于。
  *
  * 原来挂在首页的导航图里当 Fragment。改独立 Activity 是因为它是一级设置入口：
  * 从聊天页、从首页都能进来，返回语义应当是关掉设置，而不是在某个导航栈里退一步；
@@ -124,6 +125,7 @@ class SettingsActivity : AppCompatActivity() {
         fillUserNickname()
         fillUserGender()
 
+        fillPartnerAbilitySubtitle()
         binding.rowAiService.setOnClickListener {
             startActivity(Intent(this, ProvidersActivity::class.java))
         }
@@ -149,6 +151,23 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.aboutSubtitle.text = "版本、更新与作者"
         renderAvatar()
+    }
+
+    // ---- 入口能力文案 ----
+    /**
+     * 伙伴能力入口副标题按安装包实际带的原生库显示。
+     *
+     * 裁剪包（--no-llm / --no-onnx）不带本机大模型或语音推理库，
+     * 若仍写死可以使用本地服务会给出做不到的承诺；这里用 [NativeFeatures] 探测后再决定文案。
+     */
+    private fun fillPartnerAbilitySubtitle() {
+        val hasLlm = NativeFeatures.hasLocalLlm()
+        val hasOnnx = NativeFeatures.hasOnnx()
+        binding.aiServiceSubtitle.text = when {
+            hasLlm && hasOnnx -> "可以用本机模型与本机语音，也可以用云端"
+            hasOnnx -> "可以用本机语音，也可以用云端"
+            else -> "可以使用云端服务"
+        }
     }
 
     // ---- 昵称与性别设置 ----

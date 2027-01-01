@@ -88,7 +88,7 @@ abstract class AppDatabase : RoomDatabase() {
      */
     abstract fun voiceWaveformDao(): VoiceWaveformDao
     /**
-     * 获取 AI 服务 DAO。
+     * 获取伙伴能力 DAO。
      * @return AiProviderDao
      */
     abstract fun aiProviderDao(): AiProviderDao

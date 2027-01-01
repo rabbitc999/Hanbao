@@ -111,7 +111,7 @@ class TtsProtocolCodecTest {
         assertFalse(TtsProtocolCodec.isWav("{\"error\":\"bad\"}".toByteArray()))
         assertTrue(TtsProtocolCodec.isMp3(byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0x00)))
         assertFalse(TtsProtocolCodec.isMp3(byteArrayOf(0x00, 0x01, 0x02, 0x03)))
-        assertEquals("语音合成密钥无效，请检查 AI 服务配置", TtsProtocolCodec.describeHttpError(401))
+        assertEquals("语音合成密钥无效，请检查伙伴能力配置", TtsProtocolCodec.describeHttpError(401))
         assertEquals("语音服务正忙，稍后再试", TtsProtocolCodec.describeHttpError(429))
         assertEquals(null, TtsProtocolCodec.decodeHex("xyz"))
     }

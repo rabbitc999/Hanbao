@@ -33,7 +33,7 @@ object LegacyLocalModelCleanup {
      * 删掉本机服务后应该把默认服务指向谁。
      *
      * 返回 null 表示默认没被删、保持原样；否则返回一个 id（0 = 表里已经没有服务，
-     * 把默认清零，让 `AiServiceResolver` 报尚未配置 AI 服务而不是查到幽灵 id）。
+     * 把默认清零，让 `AiServiceResolver` 报尚未配置伙伴能力而不是查到幽灵 id）。
      */
     internal fun nextDefault(
         providers: List<AiProviderEntity>,

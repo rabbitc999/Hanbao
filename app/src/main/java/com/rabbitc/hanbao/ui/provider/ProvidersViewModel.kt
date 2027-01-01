@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** AI 服务配置页业务逻辑：增删改、设默认、测试连接。 */
+/**伙伴能力配置页业务逻辑：增删改、设默认、测试连接。 */
 class ProvidersViewModel(private val db: AppDatabase) : ViewModel() {
 
     // ---- 数据源与测试状态 ----

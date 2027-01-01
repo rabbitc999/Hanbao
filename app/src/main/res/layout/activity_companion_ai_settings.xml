@@ -204,7 +204,7 @@
                 style="@style/QqMuted"
                 android:layout_width="match_parent"
                 android:layout_marginTop="8dp"
-                android:text="本地语音合成尚未就绪，请先到 AI 服务页下载"
+                android:text="本地语音合成尚未就绪，请先到伙伴能力页下载"
                 android:visibility="gone" />
 
             <EditText

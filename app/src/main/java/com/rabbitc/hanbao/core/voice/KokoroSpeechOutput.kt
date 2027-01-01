@@ -85,7 +85,7 @@ class KokoroSpeechOutput(
         try {
             if (gen != generation) return
             if (!KokoroModel.isReady(appContext)) {
-                unavailable(gen, "本地语音合成尚未就绪，请先到 AI 服务页下载")
+                unavailable(gen, "本地语音合成尚未就绪，请先到伙伴能力页下载")
                 return
             }
             coroutineScope {

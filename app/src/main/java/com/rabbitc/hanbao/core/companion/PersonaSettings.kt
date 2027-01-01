@@ -120,7 +120,7 @@ object PersonaSettings {
     /**
      * 角色嘴巴的在线语音合成音色 id；空串 = 跟随服务商目录的默认音色。
      *
-     * 音色跟角色走而不是跟 AI 服务走，同一服务商下不同角色可以使用不同声音；
+     * 音色跟角色走而不是跟服务商走，同一服务商下不同角色可以使用不同声音；
      * 值由角色编辑页的嘴巴能力区读写，缺键回落空串。
      */
     fun mouthVoiceOf(personalityJson: String): String =

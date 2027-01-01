@@ -17,7 +17,7 @@
     <string name="onboard_title_3">插件让能力升级</string>
     <string name="onboard_sub_3">支持插件，可以让我查导航、查资料</string>
 
-    <!-- AI 服务页本地离线语音卡片：文案简短，从用户视角说明离线与免费，不点名具体模型 -->
+    <!--伙伴能力页本地离线语音卡片：文案简短，从用户视角说明离线与免费，不点名具体模型 -->
     <string name="local_asr_title">本地语音识别</string>
     <string name="local_asr_desc">离线转文字，免费使用</string>
     <string name="local_tts_title">本地语音合成</string>
@@ -37,7 +37,7 @@
     <string name="local_delete_confirm">删除</string>
     <string name="local_cancel">取消</string>
 
-    <!-- 本机大模型：AI 服务页卡片与本机模型档位页 -->
+    <!-- 本机大模型：伙伴能力页卡片与本机模型档位页 -->
     <string name="local_llm_title">本机大模型</string>
     <string name="local_llm_desc_idle">离线聊天，不消耗 API 余额，需先选择并下载模型档位</string>
     <string name="local_llm_desc_active">当前档位 %1$s · %2$s</string>

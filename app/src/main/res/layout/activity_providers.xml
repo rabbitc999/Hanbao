@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AI 服务页：从设置页进来（二级页），标题栏带返回 + 右上角＋。
-     标题栏固定，下方本地离线语音卡片、本机大模型卡片与 AI 服务列表整体垂直滚动；
+<!--伙伴能力页：从设置页进来（二级页），标题栏带返回 + 右上角＋。
+     标题栏固定，下方本地离线语音卡片、本机大模型卡片与伙伴能力列表整体垂直滚动；
      测试结果用 Toast 提示，不占页面版面。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -20,7 +20,7 @@
 
         <TextView
             style="@style/QqHeadTitle"
-            android:text="AI 服务" />
+            android:text="伙伴能力" />
 
         <ImageButton
             android:id="@+id/btnAdd"
@@ -29,7 +29,7 @@
             android:src="@drawable/ic_add" />
     </LinearLayout>
 
-    <!-- 头部以下整体滚动：三张本地卡片在上，AI 服务列表与空态在下 -->
+    <!-- 头部以下整体滚动：三张本地卡片在上，伙伴能力列表与空态在下 -->
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -244,7 +244,7 @@
                     android:layout_gravity="center"
                     android:gravity="center"
                     android:padding="@dimen/gap_16"
-                    android:text="还没有 AI 服务，点击右上角＋添加。API Key 由系统安全存储加密保存。"
+                    android:text="还没有伙伴能力，点击右上角＋添加。API Key 由系统安全存储加密保存。"
                     android:visibility="gone" />
             </LinearLayout>
 

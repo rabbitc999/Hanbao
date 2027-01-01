@@ -42,7 +42,7 @@ fun classifyHttpError(code: Int, body: String): AiException {
     val detail = errorDetail(body)
     return when (code) {
         400 -> AiException.BadRequest("请求格式错误（400）：请检查模型与参数配置$detail")
-        401 -> AiException.Auth("认证失败（401）：API Key 错误或无效，请检查AI 服务配置$detail")
+        401 -> AiException.Auth("认证失败（401）：API Key 错误或无效，请检查伙伴能力配置$detail")
         402 -> AiException.Balance("余额不足（402）：请确认账户余额并充值$detail")
         403 -> AiException.Auth("认证失败（403）：没有权限或 Key 无效$detail")
         408 -> AiException.Network("请求超时（408）：请检查网络后重试$detail")

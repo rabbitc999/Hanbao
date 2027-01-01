@@ -126,7 +126,7 @@ interface HostBridge {
     fun calendarAdd(pluginId: String, reqJson: String): Boolean
 
     /**
-     * 当前 AI 服务的脱敏能力快照（JSON）：只返回布尔能力、允许后缀与公开说明。
+     * 当前伙伴能力的脱敏能力快照（JSON）：只返回布尔能力、允许后缀与公开说明。
      * 实现方必须复查 `provider:capabilities` 权限，绝不返回 API Key / 端点地址。
      */
     fun providerCapabilities(pluginId: String): String

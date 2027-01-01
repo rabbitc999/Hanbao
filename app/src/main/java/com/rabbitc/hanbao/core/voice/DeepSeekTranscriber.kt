@@ -16,7 +16,7 @@ import java.io.IOException
  * DeepSeek 非流式在线语音识别：POST `/v1/tools/asr`。
  *
  * 只接收 16 位 PCM WAV 或 Ogg Opus，一次上传完整音频、返回完整转写文本；
- * 鉴权复用用户在 AI 服务页配置的 DeepSeek Key（由 Keystore 托管解密），
+ * 鉴权复用用户在伙伴能力页配置的 DeepSeek Key（由 Keystore 托管解密），
  * Key 只进入运行时 Authorization 头，绝不写日志、源码或备份。
  *
  * @param apiKeyProvider 运行时读取 Key 的回调；返回空串时直接报鉴权失败
@@ -58,7 +58,7 @@ class DeepSeekTranscriber(
             }
             val apiKey = apiKeyProvider()
             if (apiKey.isBlank()) {
-                throw OnlineTranscriber.TranscribeException(401, "语音识别密钥无效，请检查 AI 服务配置")
+                throw OnlineTranscriber.TranscribeException(401, "语音识别密钥无效，请检查伙伴能力配置")
             }
             val fileBody = bytes.toRequestBody("audio/wav".toMediaType())
             val body = MultipartBody.Builder()

@@ -185,7 +185,7 @@ class MainActivity : AppCompatActivity() {
     // ---- 低余额提醒与新增菜单 ----
     /**
      * 余额见底的温暖提醒：把谁的口粮快没了 + 可能回不动 + 记得投喂说清楚。
-     * 只做一个知道啦按钮，不引导跳页——充值入口在 AI 服务页本来就有。
+     * 只做一个知道啦按钮，不引导跳页——充值入口在伙伴能力页本来就有。
      */
     private fun showLowBalanceTip(services: List<LowBalanceWatcher.LowService>) {
         val title = "给 Ta 们投喂一下吧～"

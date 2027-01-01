@@ -62,8 +62,8 @@ interface CompanionDao {
     suspend fun touch(id: Long, time: Long = System.currentTimeMillis())
 
     /**
-     * 删除本机 AI 服务时清掉角色绑定。
-     * 不清的话 `AiServiceResolver` 会拿一个不存在的 id 查库，最后报尚未配置 AI 服务，
+     * 删除本机伙伴能力时清掉角色绑定。
+     * 不清的话 `AiServiceResolver` 会拿一个不存在的 id 查库，最后报尚未配置伙伴能力，
      * 用户根本不知道是刚才删模型留下的脏引用。
      */
     @Query("UPDATE companions SET boundProviderId = 0, updatedAt = :now WHERE boundProviderId IN (:ids)")
@@ -629,26 +629,26 @@ interface VoiceWaveformDao {
     suspend fun delete(path: String)
 }
 
-// ---- AI 服务与情绪事件 ----
-/** AI 服务配置表的读写入口。 */
+// ----伙伴能力与情绪事件 ----
+/**伙伴能力配置表的读写入口。 */
 @Dao
 interface AiProviderDao {
     /**
-     * 监听全部数据的变化（AI 服务的响应式流）。
-     * @return AI 服务的响应式流，数据变化时自动发射
+     * 监听全部数据的变化（伙伴能力的响应式流）。
+     * @return伙伴能力的响应式流，数据变化时自动发射
      */
     @Query("SELECT * FROM ai_providers ORDER BY createdAt ASC")
     fun observeAll(): Flow<List<AiProviderEntity>>
 
     /**
      * 获取全部。
-     * @return AI 服务列表
+     * @return伙伴能力列表
      */
     @Query("SELECT * FROM ai_providers ORDER BY createdAt ASC")
     suspend fun getAll(): List<AiProviderEntity>
 
     /**
-     * 按 id 获取AI 服务。
+     * 按 id 获取伙伴能力。
      * @param id 记录 id
      */
     @Query("SELECT * FROM ai_providers WHERE id = :id")
@@ -656,7 +656,7 @@ interface AiProviderDao {
 
     /**
      * 获取默认服务。
-     * @return AI 服务，找不到时为 null
+     * @return伙伴能力，找不到时为 null
      */
     @Query("SELECT * FROM ai_providers WHERE isDefault = 1 LIMIT 1")
     suspend fun getDefault(): AiProviderEntity?

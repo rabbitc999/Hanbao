@@ -446,7 +446,7 @@ cargo build --release
   - 当前模型服务不支持图片输入（带图请求返回 400）时自动**去掉图片重试一次**，并在用户文字后补一句当前模型服务不支持图片输入，未能看到图片内容，不会整轮报错。
   - 用户发来的图片路径记录在该条用户消息的 `attachments` 字段里（`session.json`、本地 API `/conversations/{id}/messages` 可读到），消息记录里能看到用户发过的图。
   - 下载安全：仅 HTTPS（回环调试除外）、DNS 解析后拒绝内网、回环地址（SSRF 防护）、图片 ≤10MB、单轮最多 4 张。
-- **文件（QQ 通道）**：软件内部不做文件文字识别或 PDF 渲染，入站文件不下载抽取正文；仅在用户消息里写明文件识别仅支持接入服务商后使用。需要文件识别时，请使用支持服务商文件解析（`file_id`）的 AI 服务。
+- **文件（QQ 通道）**：软件内部不做文件文字识别或 PDF 渲染，入站文件不下载抽取正文；仅在用户消息里写明文件识别仅支持接入服务商后使用。需要文件识别时，请使用支持服务商文件解析（`file_id`）的伙伴能力。
   - 微信通道 iLink 目前只接文字、图片、语音，文件消息暂按格式暂不支持回复。
 - **命令**：`/new` `/stop` `/status` `/whoami` `/help`；白名单 `[weixin].allow_users`（空=不限制）。
 - **本地 API**：`GET /api/v1/weixin/status`（连接状态、遮罩后的 bot_id、用户数、最近错误）；`/api/v1/health` 增加 `weixin_connected`。
@@ -473,7 +473,7 @@ cargo build --release
 
 ### OpenAI 兼容本地对话接口
 
-OpenAI 兼容端点使用**独立端口**，默认 `http://<PC-IP>:8894`（`[openai].enabled`、`bind`、`port`，默认 `bind = "0.0.0.0"`、`port = 8894`），和管理 API、管理台 `8893`（`[server].port`）互斥；手机端AI 服务的 Base URL 直接填 `http://<PC-IP>:8894`，客户端会自动补 `/chat/completions`，**不要加 `/v1`**，Bearer token 填 `[server].token` 或 `<data_dir>/server_token`。该端口只暴露 `POST /chat/completions`，不暴露管理台、角色、WebSocket 等管理路由；启动时会校验与管理 API 端口不相同。
+OpenAI 兼容端点使用**独立端口**，默认 `http://<PC-IP>:8894`（`[openai].enabled`、`bind`、`port`，默认 `bind = "0.0.0.0"`、`port = 8894`），和管理 API、管理台 `8893`（`[server].port`）互斥；手机端伙伴能力页的 Base URL 直接填 `http://<PC-IP>:8894`，客户端会自动补 `/chat/completions`，**不要加 `/v1`**，Bearer token 填 `[server].token` 或 `<data_dir>/server_token`。该端口只暴露 `POST /chat/completions`，不暴露管理台、角色、WebSocket 等管理路由；启动时会校验与管理 API 端口不相同。
 
 管理 API 侧仍保留 `POST /api/v1/chat/completions`（别名 `/v1/chat/completions`），与独立端口共用同一个 `CompanionService` 和鉴权、Host 校验：
 
@@ -483,7 +483,7 @@ OpenAI 兼容端点使用**独立端口**，默认 `http://<PC-IP>:8894`（`[ope
 
 ### 手机局域网中转站（透明转发）
 
-`[relay]` 用第三个独立端口（默认 `0.0.0.0:8895`，与 `[server]`、`[openai]`、`[local]` 互斥）把在线大模型、ASR、TTS、余额与本机离线模型收拢到同一个局域网入口。手机端 AI 服务 Base URL 填 `http://<PC-IP>:8895`，Bearer token 填 `<data_dir>/server_token`；上游服务商 Key 只留在电脑的 `config.toml` 或环境变量里。与 `8894` 的 PC 端人格引擎不同，中转站对 `/chat/completions` 与 `/v1/chat/completions` 做**透明转发**：手机端继续组装 DSH 上下文、人格、插件与记忆，PC 端只转发 `messages` / `tools` / `stream`。
+`[relay]` 用第三个独立端口（默认 `0.0.0.0:8895`，与 `[server]`、`[openai]`、`[local]` 互斥）把在线大模型、ASR、TTS、余额与本机离线模型收拢到同一个局域网入口。手机端新建伙伴能力时 Base URL 填 `http://<PC-IP>:8895`，Bearer token 填 `<data_dir>/server_token`；上游服务商 Key 只留在电脑的 `config.toml` 或环境变量里。与 `8894` 的 PC 端人格引擎不同，中转站对 `/chat/completions` 与 `/v1/chat/completions` 做**透明转发**：手机端继续组装 DSH 上下文、人格、插件与记忆，PC 端只转发 `messages` / `tools` / `stream`。
 
 - `[relay.llm].mode = "online"` 走在线 OpenAI 兼容上游；`"local"` 指向 `[local].port` 的 llama-server，完全离线可用；`"off"` 关闭。
 - 余额 `GET /user/balance` 与 `/v1/user/balance`：在线模式按域名推导或 `[relay.balance].path` 转发上游余额；本机模型模式固定返回 `total_balance = "本机模型"`、`currency = ""`，手机端不会触发低余额提醒。

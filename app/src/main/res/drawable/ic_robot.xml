@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 主界面标题栏的AI 服务入口：机器人头像（Material smart_toy 字形）。
-     配 AI 服务是让角色真的会说话的准备动作，比设置更像日常入口，所以放在首页而不是设置里。 -->
+<!-- 主界面标题栏的伙伴能力入口：机器人头像（Material smart_toy 字形）。
+     配伙伴能力是让角色真的会说话的准备动作，比设置更像日常入口，所以放在首页而不是设置里。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

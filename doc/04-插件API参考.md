@@ -401,7 +401,7 @@ local ok, env = pcall(json.decode, raw)
 |:---|:---|:---|
 | `host_provider_capabilities()` | `provider:capabilities` | `{ok, capabilities:{vision,web_search,file_parsing,balance_api,files_api}, file_extensions, note}` |
 
-只读查询当前会话绑定的 AI 服务（无会话时用默认服务）能力，插件据此决定是否声明自己支持图片、联网、文件解析。
+只读查询当前会话绑定的服务商（无会话时用默认服务）能力，插件据此决定是否声明自己支持图片、联网、文件解析。
 不要仅凭文字假装具备能力。执行层做权限与频率复查，并返回二次脱敏快照，**不含 `apiKey`、`baseUrl`、Files API 地址**。
 文件识别只走服务商 `file_id`，插件不得据此做本地文字抽取或图片识别；CLI 侧同源返回 `[api.capabilities]` 脱敏快照。
 
@@ -450,7 +450,7 @@ local ok, env = pcall(json.decode, raw)
 | `history:read` | `host_history_read`（只读当前会话历史） |
 | `attachment:read` | `host_attachment_read`（按需读当前会话图片切片；文件识别只走服务商） |
 | `system:notify`、`system:clipboard`、`system:share`、`system:calendar` | 受控通知、剪贴板只写、系统分享、日历新建 |
-| `provider:capabilities` | `host_provider_capabilities`（只读当前 AI 服务脱敏能力快照，不含 Key 与端点） |
+| `provider:capabilities` | `host_provider_capabilities`（只读当前服务商脱敏能力快照，不含 Key 与端点） |
 | `ui:webview` | 允许声明 `[webview].entry` 打开 HTML、WebView 画布（JS 不注入宿主对象） |
 | `webview:<域名>` | 画布内允许发起的 https GET 域名白名单（可写 `*.example.com`，与 Lua `network:<域名>` 独立） |
 | `location` | `host_location_json` |

@@ -19,7 +19,7 @@ import com.rabbitc.hanbao.core.prompt.template.PromptTemplates
 /**
  * 本地 Prompt 组装器。
  *
- * 只有被选入上下文的内容才会发送给 AI 服务商：
+ * 只有被选入上下文的内容才会发送给服务商：
  * 系统提示（人格设定 + 关系分寸） + 聊天记忆 + 最近消息 + 当前消息。
  */
 object PromptAssembler {

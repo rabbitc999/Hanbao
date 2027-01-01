@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    AI 服务配置页（独立 Activity）：
+   伙伴能力配置页（独立 Activity）：
     和设置页一致，按服务信息 / 能力拆成卡片；
     温度与深度思考是角色的单一属性，不放这里。
 -->
@@ -24,7 +24,7 @@
         <TextView
             android:id="@+id/title"
             style="@style/QqHeadTitle"
-            android:text="添加 AI 服务" />
+            android:text="添加伙伴能力" />
     </LinearLayout>
 
     <ScrollView

@@ -42,7 +42,7 @@ sealed interface LocalTtsState {
  * 本地语音合成模型包（Kokoro 中文子集）下载器，进程内单例。
  *
  * 与 [SenseVoiceDownloader] 结构一致但状态与作用域各自独立，允许两个模型同时下载。
- * 下载协程跑在独立的 IO 作用域：离开 AI 服务页后继续，回到页面重新订阅 [state] 接上进度。
+ * 下载协程跑在独立的 IO 作用域：离开伙伴能力页后继续，回到页面重新订阅 [state] 接上进度。
  * 逐个文件走 [ModelFileDownloader]：.part 断点续传、大小与 SHA-256 校验通过后改名；
  * 已就绪的旧文件直接跳过，小文件先下、大权重放最后。
  */
@@ -51,7 +51,7 @@ object KokoroDownloader {
     // ---- 状态与并发 ----
     private val _state = MutableStateFlow<LocalTtsState>(LocalTtsState.NotDownloaded)
 
-    /** 当前下载状态，供 AI 服务页卡片订阅。 */
+    /** 当前下载状态，供伙伴能力页卡片订阅。 */
     val state: StateFlow<LocalTtsState> = _state.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

@@ -11,7 +11,7 @@ import java.util.Locale
  * 语音播报接口。聊天页的声音图标只控制要不要调用它，默认关闭。
  *
  * 实现可插拔：角色嘴巴选系统时走 [SystemSpeechOutput]（不花钱），
- * 选了具体 AI 服务时走 [OnlineSpeechOutput]（按服务商协议合成并产生对应费用）。
+ * 选了具体服务商时走 [OnlineSpeechOutput]（按服务商协议合成并产生对应费用）。
  */
 interface SpeechOutput {
     val isSpeaking: Boolean

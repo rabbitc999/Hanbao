@@ -668,9 +668,9 @@ class ChatActivity : AppCompatActivity() {
     /**
      * 按角色嘴巴（语音合成）能力创建朗读器。
      *
-     * 嘴巴选本地（-2）且模型就绪时走 Kokoro 离线合成；模型未下载时提示去 AI 服务页下载，
+     * 嘴巴选本地（-2）且模型就绪时走 Kokoro 离线合成；模型未下载时提示去伙伴能力页下载，
      * 并直接用系统合成补播，不打断朗读也不弹错误弹窗。嘴巴选系统（-1）或所选服务没有可用
-     * 在线 TTS 接口时走系统默认合成；选了具体 AI 服务时走对应在线合成实现。
+     * 在线 TTS 接口时走系统默认合成；选了具体服务商时走对应在线合成实现。
      * 换角色、换嘴巴服务或换音色后签名变化，重建实例。
      */
     private suspend fun ensureChatSpeech(): SpeechOutput? {
@@ -692,7 +692,7 @@ class ChatActivity : AppCompatActivity() {
             if (!warnedLocalTtsMissing) {
                 warnedLocalTtsMissing = true
                 val message = if (NativeFeatures.hasOnnx()) {
-                    "本地语音合成尚未就绪，请先到 AI 服务页下载"
+                    "本地语音合成尚未就绪，请先到伙伴能力页下载"
                 } else {
                     "当前安装包不含本地语音能力，已改用系统合成"
                 }
@@ -1198,7 +1198,7 @@ class ChatActivity : AppCompatActivity() {
      *
      * MIME 故意放开成任意类型：大量文件管理器把 .docx / .xlsx 报成 application/octet-stream，
      * 按 MIME 过滤会让用户在选文件时根本看不到自己的文档。文件文字识别只走服务商：
-     * 当前 AI 服务未开启模型文件解析时，选文件后由 [ChatViewModel.addFileAttachment] 给出提示。
+     * 当前服务商未开启模型文件解析时，选文件后由 [ChatViewModel.addFileAttachment] 给出提示。
      */
     private fun pickFile() {
         filePicker.launch(arrayOf("*/*"))
@@ -1394,7 +1394,7 @@ class ChatActivity : AppCompatActivity() {
      * 按住期间只开一路 [VoiceRecorder] 录 m4a，松手后再转 WAV 交给识别器，
      * 不与系统识别器争抢麦克风。本地模型未下载、角色耳朵未配置 / 选了不使用 /
      * 所选服务没有可用的 ASR 接口时，不进入录音、不降级系统识别，直接提示去配置
-     * 角色耳朵或到 AI 服务页下载本地语音识别包。
+     * 角色耳朵或到伙伴能力页下载本地语音识别包。
      */
     private fun beginVoiceRecording() {
         if (recording || voiceRecorder != null) return
@@ -1425,7 +1425,7 @@ class ChatActivity : AppCompatActivity() {
                 cancelVoiceRecording()
                 Toast.makeText(
                     this@ChatActivity,
-                    "需要正确配置模型的耳朵，或在AI服务页下载本地语音识别包",
+                    "需要正确配置模型的耳朵，或在伙伴能力页下载本地语音识别包",
                     Toast.LENGTH_SHORT,
                 ).show()
             }
@@ -1517,7 +1517,7 @@ class ChatActivity : AppCompatActivity() {
             File(recorded.path).delete()
             Toast.makeText(
                 this,
-                "需要正确配置模型的耳朵，或在AI服务页下载本地语音识别包",
+                "需要正确配置模型的耳朵，或在伙伴能力页下载本地语音识别包",
                 Toast.LENGTH_SHORT,
             ).show()
             return

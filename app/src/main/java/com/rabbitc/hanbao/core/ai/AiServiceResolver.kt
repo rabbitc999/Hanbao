@@ -5,7 +5,7 @@ import com.rabbitc.hanbao.core.data.db.AppDatabase
 import com.rabbitc.hanbao.core.data.db.CompanionEntity
 import com.rabbitc.hanbao.core.security.AndroidApiKeyVault
 
-/** 解析某个角色应使用的 AI 服务端点（角色绑定优先，其次默认服务）。 */
+/** 解析某个角色应使用的服务商端点（角色绑定优先，其次默认服务）。 */
 class AiServiceResolver(private val db: AppDatabase) {
 
     private val vault = AndroidApiKeyVault()
@@ -18,13 +18,13 @@ class AiServiceResolver(private val db: AppDatabase) {
         /** 角色耳朵 / 眼睛 / 手掌：不使用该能力；角色嘴巴：明确使用系统默认合成。 */
         const val DISABLED = -1L
 
-        /** 角色嘴巴：使用本机 Kokoro 离线语音合成（需先到 AI 服务页下载模型）。 */
+        /** 角色嘴巴：使用本机 Kokoro 离线语音合成（需先到伙伴能力页下载模型）。 */
         const val LOCAL_TTS = -2L
     }
 
     // ---- 感官端点解析 ----
     /**
-     * 按角色某个感官选择的 AI 服务解析端点。
+     * 按角色某个感官选择的服务商解析端点。
      *
      * 0 表示跟随大脑绑定服务，-1 表示明确不使用，>0 表示使用指定服务；
      * 指定服务不存在或密钥无效时返回 null，由调用方给出对应提示。
@@ -94,7 +94,7 @@ class AiServiceResolver(private val db: AppDatabase) {
             db.aiProviderDao().getById(companion.boundProviderId)
         } else {
             db.aiProviderDao().getDefault()
-        } ?: throw AiException.BadRequest("尚未配置 AI 服务，请先在AI 服务页添加并设为默认")
+        } ?: throw AiException.BadRequest("尚未配置伙伴能力，请先在伙伴能力页添加并设为默认")
         return resolveProvider(provider, companion)
     }
 
@@ -108,7 +108,7 @@ class AiServiceResolver(private val db: AppDatabase) {
         if (provider.protocol == com.rabbitc.hanbao.core.local.LocalLlmProtocol.PROTOCOL) {
             val path = provider.baseUrl
             if (path.isBlank() || !java.io.File(path).isFile) {
-                throw AiException.BadRequest("本机模型文件不存在，请到AI 服务页重新下载或切换档位")
+                throw AiException.BadRequest("本机模型文件不存在，请到伙伴能力页重新下载或切换档位")
             }
             val props = AiPropertyOverride.resolve(
                 temperature = companion?.aiTemperature ?: AiPropertyOverride.DEFAULT_TEMPERATURE,
@@ -125,8 +125,8 @@ class AiServiceResolver(private val db: AppDatabase) {
             )
         }
         val key = if (provider.apiKeyRef.isNotBlank()) vault.decrypt(provider.apiKeyRef).orEmpty() else ""
-        if (key.isBlank()) throw AiException.Auth("API Key 未配置或解密失败，请在AI 服务页重新填写")
-        // 温度与深度思考是角色自己的单一属性；AI 服务不再单独配置这两项
+        if (key.isBlank()) throw AiException.Auth("API Key 未配置或解密失败，请在伙伴能力页重新填写")
+        // 温度与深度思考是角色自己的单一属性；伙伴能力不再单独配置这两项
         val props = AiPropertyOverride.resolve(
             temperature = companion?.aiTemperature ?: AiPropertyOverride.DEFAULT_TEMPERATURE,
             thinkingMode = companion?.aiThinkingMode ?: 0,
@@ -151,8 +151,8 @@ class AiServiceResolver(private val db: AppDatabase) {
 /**
  * 角色感官能力（耳朵 / 眼睛 / 手掌 / 嘴巴）的服务选择纯计算，便于单测。
  *
- * 返回 null 表示明确不使用；返回 0 表示跟随默认 AI 服务（角色未单独绑定大脑时），
- * 返回正数表示要使用指定 id 的 AI 服务。
+ * 返回 null 表示明确不使用；返回 0 表示跟随默认伙伴能力（角色未单独绑定大脑时），
+ * 返回正数表示要使用指定 id 的伙伴能力。
  */
 object ModalitySelection {
     // ---- 选择计算 ----

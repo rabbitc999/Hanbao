@@ -28,7 +28,7 @@ object TtsOutputFactory {
     // 端点、密钥与能力声明齐备才返回配置；返回 null 时由 create 退到系统合成，不在这里抛异常。
     /**
      * 从 AI 端点解析在线合成配置；未声明能力、缺少密钥或目录未公开接口时返回 null。
-     * @param endpoint 已解密的 AI 服务端点
+     * @param endpoint 已解密的伙伴能力端点
      */
     fun resolve(endpoint: AiEndpointConfig?): TtsRuntimeConfig? {
         if (endpoint == null || endpoint.apiKey.isBlank()) return null

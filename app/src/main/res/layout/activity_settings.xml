@@ -273,7 +273,7 @@
                 android:layout_marginTop="@dimen/gap_8" />
 
 
-            <!-- AI 服务：独立入口卡 -->
+            <!--伙伴能力：独立入口卡 -->
             <LinearLayout
                 android:id="@+id/rowAiService"
                 android:layout_width="match_parent"
@@ -302,14 +302,15 @@
                     <TextView
                         style="@style/QqBody"
                         android:layout_width="match_parent"
-                        android:text="AI 服务"
+                        android:text="伙伴能力"
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/aiServiceSubtitle"
                         style="@style/QqMuted"
                         android:layout_width="match_parent"
                         android:paddingTop="2dp"
-                        android:text="可以使用配 Key、选模型"
+                        android:text="可以使用云端服务"
                         android:textSize="12sp" />
                 </LinearLayout>
 

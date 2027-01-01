@@ -30,7 +30,7 @@ class BackupManager(private val db: AppDatabase, private val appVersion: String 
 
     /**
  * 全量收集：角色、会话、消息、心情历史、收藏、附件、设置、
- * 自定义性格标签全部导出；只有 AI 服务配置（含 Key 引用）刻意排除。
+ * 自定义性格标签全部导出；只有伙伴能力配置（含 Key 引用）刻意排除。
      * [customTraits] 由 UI 层从 SharedPreferences 读出后传入——备份层不依赖 Context。
      */
     suspend fun collectEnvelope(
@@ -292,7 +292,7 @@ class BackupManager(private val db: AppDatabase, private val appVersion: String 
             }
             db.companionDao().delete(c.id)
         }
-        // AI 服务配置不进备份（Key 永不落盘），覆盖导入也不删本机配置，
+        //伙伴能力配置不进备份（Key 永不落盘），覆盖导入也不删本机配置，
         // 否则导进一份新备份后用户所有服务都没了、还得重新填 Key。
     }
 
