@@ -55,6 +55,11 @@ function Invoke-Native([string]$Exe, [string[]]$CmdArgs, [switch]$Quiet) {
     }
 }
 
+# 启用仓库自带的提交钩子（.githooks/commit-msg）；未装 git 或非 git 目录时静默跳过。
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    $null = Invoke-Native 'git' @('config', 'core.hooksPath', '.githooks') -Quiet
+}
+
 # JAVA_HOME 可能被误设成 ...\bin，自动纠正到 JDK 根目录。
 if ($env:JAVA_HOME) {
     $javaHome = $env:JAVA_HOME

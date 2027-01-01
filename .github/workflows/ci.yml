@@ -94,4 +94,6 @@ jobs:
 
       - name: 运行 CI 门禁
         shell: bash
-        run: sh ci.sh --online
+        run: |
+          git config core.hooksPath .githooks
+          sh ci.sh --online

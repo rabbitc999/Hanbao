@@ -6,6 +6,8 @@ rem   build.bat --all-plugin    all-plugin variant only
 rem   build.bat --gate          run CI gate first
 rem Run `sh build.sh --help` for the full option list.
 setlocal
+rem Enable repo git hooks (.githooks); silent when git or repo is unavailable.
+git config core.hooksPath .githooks >nul 2>nul
 set "ROOT=%~dp0"
 set "SH=%ROOT:\=/%build.sh"
 

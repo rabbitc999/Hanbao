@@ -60,6 +60,9 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 Set-Location -LiteralPath $root
 
+# 启用仓库自带的提交钩子（.githooks/commit-msg）；未装 git 或非 git 目录时静默跳过。
+try { & git config core.hooksPath .githooks 2>$null | Out-Null } catch { }
+
 foreach ($arg in $Extra) {
     switch ($arg) {
         '--all-plugin'  { $AllPlugin = $true; continue }

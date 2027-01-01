@@ -36,6 +36,9 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 2
 cd "$root" || exit 2
 
+# 启用仓库自带的提交钩子（.githooks/commit-msg）；非 git 目录里静默跳过。
+git config core.hooksPath .githooks 2>/dev/null || true
+
 run_gate=0
 skip_android=0
 skip_cli=0

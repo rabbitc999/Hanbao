@@ -555,6 +555,22 @@ def check_app_tests(java_home: Path, online: bool) -> None:
     )
 
 
+def ensure_git_hooks() -> None:
+    """启用仓库自带的提交钩子（.githooks/commit-msg）；无 git 或非 git 目录时静默跳过。"""
+    if not (ROOT / ".git").exists():
+        return
+    try:
+        subprocess.run(
+            ["git", "config", "core.hooksPath", ".githooks"],
+            cwd=ROOT,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    except OSError:
+        pass
+
+
 def main() -> int:
     """依次执行全部门禁检查，全部通过返回 0。"""
     parser = argparse.ArgumentParser(description="AiCompanion CI 门禁（发布前必过）")
@@ -563,6 +579,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    ensure_git_hooks()
     java_home = resolve_java_home()
     print(f"JAVA_HOME = {java_home}", flush=True)
 
