@@ -15,6 +15,7 @@ import android.content.Context
  */
 object UserPrefs {
 
+    // ---- 偏好键与长度限制 ----
     /** 和 [com.rabbitc.hanbao.ui.avatar.UserAvatarStore] 共用一个 prefs 文件。 */
     const val PREFS = "local_ui"
 
@@ -32,11 +33,13 @@ object UserPrefs {
      */
     const val NICKNAME_MAX = 12
 
+    // ---- 初始化与读写 ----
     /**
      * 后台任务（Worker）没有 Context，走这个全局实例。
      */
     private var app: Context? = null
 
+    // 只保存 applicationContext，避免后台 Worker 间接持有 Activity。
     /**
      * 初始化。
      * @param context 上下文
@@ -73,6 +76,7 @@ object UserPrefs {
         prefs(context).edit().putBoolean(KEY_SHOW_CHAT_MOOD, value).apply()
     }
 
+    // ---- 称呼归一化 ----
     /**
      * 去掉首尾空白、把中间的换行和连续空格压成一个空格。
      *
@@ -82,6 +86,8 @@ object UserPrefs {
     fun sanitize(value: String): String =
         value.replace(Regex("[\\s\\u3000]+"), " ").trim().take(NICKNAME_MAX)
 
+    // ---- 偏好实例 ----
+    // 始终从 applicationContext 取 SharedPreferences，调用方传 Activity 也不会泄漏界面。
     /**
      * 读取偏好设置。
      * @param context 上下文

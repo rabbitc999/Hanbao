@@ -22,6 +22,8 @@ import kotlinx.serialization.json.put
  */
 object PluginSendGate {
 
+    // ---- 发送前拦截 ----
+    // 插件抛错或未接管时一律放行原文，扩展点不阻断聊天主流程。
     /**
      * @return 实际要发送的文本；null 表示这次发送被插件取消（命令已消费也算取消）。
      */
@@ -47,6 +49,8 @@ object PluginSendGate {
         }
     }
 
+    // ---- 副作用动作执行 ----
+    // 仅放行 http/https 链接与已安装应用的启动意图，其余动作只提示不执行。
     /** 执行插件返回的副作用动作；未知动作或由其它宿主链路消费的动作只记 toast，不莽撞执行。 */
     private fun applyAction(context: Context, action: PluginAction) {
         val message = action.stringField("message")

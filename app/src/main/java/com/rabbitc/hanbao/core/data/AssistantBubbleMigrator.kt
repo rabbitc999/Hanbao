@@ -21,6 +21,7 @@ object AssistantBubbleMigrator {
     /** 连发两条之间的间隔，与实时发送保持一致。 */
     private const val GAP_MS = 900L
 
+    // ---- 拆分计划 ----
     /**
      * 纯函数：算出一条旧消息要写成哪几条。无需拆时返回空列表。
      * 抽出来是为了让 JVM 单测能直接验证字段归属，不必起 Room。

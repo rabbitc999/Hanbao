@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
  */
 object LowBalanceWatcher {
 
+    // ---- 待提醒记录 ----
     /** 一条待提醒记录：服务名 + 受影响的机器人名 + 具体余额。 */
     data class LowService(
         val providerName: String,
@@ -25,6 +26,7 @@ object LowBalanceWatcher {
         val message: String get() = LowBalanceAlert.warmMessage(companionNames, balanceYuan)
     }
 
+    // ---- 在用服务余额巡检 ----
     /**
      * 扫一遍在用的服务，返回余额低于 [LowBalanceAlert.LOW_THRESHOLD_YUAN] 的那些。
      * 结果按余额从少到多排，最急的排前面。

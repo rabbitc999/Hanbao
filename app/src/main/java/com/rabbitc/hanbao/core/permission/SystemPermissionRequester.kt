@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object SystemPermissionRequester {
 
+    // ---- 权限映射与进程状态 ----
     /** manifest 权限 → 需要申请的 Android 权限。当前只有定位是危险权限。 */
     private val PLUGIN_TO_ANDROID = mapOf(
         "location" to Manifest.permission.ACCESS_FINE_LOCATION,
@@ -29,6 +30,7 @@ object SystemPermissionRequester {
     /** 权限名 → 等待结果的 Deferred。同一权限并发请求复用一个，避免连弹两个框。 */
     private val pending = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
 
+    // ---- Activity 注册与注销 ----
     /** Activity 在 onCreate 注册自己的 launcher；onDestroy 用 [unregister] 注销。 */
     fun register(launch: (String) -> Unit) {
         launcher = launch
@@ -41,6 +43,7 @@ object SystemPermissionRequester {
         pending.clear()
     }
 
+    // ---- 权限检查、挂起申请与回调 ----
     /** 某条 manifest 权限是否已授予；非 Android 权限（network/secret 等）视为已满足。 */
     fun isGranted(context: Context?, pluginPermission: String): Boolean {
         val androidPermission = PLUGIN_TO_ANDROID[pluginPermission] ?: return true

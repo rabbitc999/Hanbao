@@ -9,6 +9,7 @@ package com.rabbitc.hanbao.core.voice
  */
 object KokoroVoices {
 
+    // ---- 音色目录 ----
     /** 单个中文音色：存储 id、显示名与模型里的音色序号。 */
     data class KokoroVoice(
         val id: String,
@@ -34,6 +35,7 @@ object KokoroVoices {
         KokoroVoice("zm_yunyang", "云扬（男）", 52),
     )
 
+    // ---- 查表与序号校正 ----
     /** 按存储 id 查音色；未知 id 返回 null。 */
     fun find(id: String?): KokoroVoice? = VOICES.firstOrNull { it.id == id }
 

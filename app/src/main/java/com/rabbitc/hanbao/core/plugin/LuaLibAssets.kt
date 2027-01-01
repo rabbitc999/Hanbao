@@ -10,6 +10,7 @@ import android.content.res.AssetManager
  * [LIBS] 顺序注入，新增库只加一行常量；每段源码进程内读一次后缓存。
  */
 object LuaLibAssets {
+    // ---- 注入清单与顺序 ----
     /** 一份待注入脚本：资产路径、Lua 报错里的 chunk 名。 */
     data class Lib(val asset: String, val chunkName: String)
 
@@ -21,6 +22,7 @@ object LuaLibAssets {
         Lib(LuaModuleLoader.ASSET, LuaModuleLoader.CHUNK_NAME),
     )
 
+    // ---- 进程内源码缓存 ----
     private val cache = mutableMapOf<String, String>()
 
     /** 读入 assets 里的 Lua 源码；重复调用返回缓存，避免每个插件 state 都读一次文件。 */

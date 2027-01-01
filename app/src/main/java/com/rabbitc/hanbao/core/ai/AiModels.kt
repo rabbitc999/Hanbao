@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+// ---- 请求侧消息 ----
 /**
  * 一条对话消息。
  *
@@ -60,6 +61,7 @@ data class ChatMessage(
     }
 }
 
+// ---- 响应侧模型 ----
 /** 一次补全里的单个候选：非流式带 [message]，流式带 [delta]。 */
 @Serializable
 data class ChatCompletionChoice(

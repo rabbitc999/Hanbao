@@ -14,6 +14,7 @@ package com.rabbitc.hanbao.core.companion
  */
 object Mbti {
 
+    // ---- 存储常量与预置 ----
     /** 无的存储值：空串。默认就是它，prompt 里整段跳过。 */
     const val NONE = ""
 
@@ -36,6 +37,7 @@ object Mbti {
         "ISTP", "ISFP", "ESTP", "ESFP",
     )
 
+    // ---- 判定与展示 ----
     /** 是不是无：空串、纯空白一律算没设。 */
     fun isNone(raw: String?): Boolean = raw.isNullOrBlank()
 
@@ -57,6 +59,7 @@ object Mbti {
         else -> raw!!.trim().uppercase()
     }
 
+    // ---- 落库与 prompt 取值 ----
     /**
      * 选项 + 自定义文本→ 要落库的那串值。
      *
@@ -84,6 +87,7 @@ object Mbti {
         else -> raw!!.trim().uppercase()
     }
 
+    // ---- 来源枚举 ----
     /** MBTI 取值的三种来源：未设置、标准四字母类型或自定义文本。 */
     enum class Kind { NONE, STANDARD, CUSTOM }
 }

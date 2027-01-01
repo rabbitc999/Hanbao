@@ -21,6 +21,7 @@ class ForwardDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityForwardDetailBinding
 
+    // ---- 页面生命周期 ----
     /**
      * 初始化页面：设置主题、加载布局、绑定视图与监听器。
      * 主题必须在 inflate 前套用，否则 ?attr/ 颜色会定型错误。
@@ -49,9 +50,11 @@ class ForwardDetailActivity : AppCompatActivity() {
         adapter.submitList(snapshot.items)
     }
 
+    // ---- 启动入口 ----
     companion object {
         const val EXTRA_CONTENT = "forwardContent"
 
+        // content 原样透传消息里存的转发快照字符串，由详情页解码；非法快照会在 onCreate 直接结束页面。
         /**
          * 构造启动本页的 Intent。
          * 统一入口，避免各处散落 Intent 拼装。

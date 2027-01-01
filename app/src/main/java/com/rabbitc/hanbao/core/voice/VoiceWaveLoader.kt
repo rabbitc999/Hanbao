@@ -20,6 +20,7 @@ import java.util.concurrent.Executors
  */
 object VoiceWaveLoader {
 
+    // ---- 缓存与后台线程 ----
     /** 缓存条目上限：一条语音一条柱数组，滚动来回翻也不会重复解码。 */
     private const val CACHE_ENTRIES = 64
 
@@ -31,6 +32,7 @@ object VoiceWaveLoader {
 
     private val main = Handler(Looper.getMainLooper())
 
+    // ---- 波形读取入口 ----
     /**
      * 取一条语音的波形柱。
      *

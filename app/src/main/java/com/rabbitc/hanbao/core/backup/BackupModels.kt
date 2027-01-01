@@ -13,6 +13,7 @@ import com.rabbitc.hanbao.core.data.db.MessageEntity
 import com.rabbitc.hanbao.core.data.db.MoodEventEntity
 import com.rabbitc.hanbao.core.data.db.SoulInsightEntity
 
+// ---- 备份信封与服务商配置 ----
 /**
  * `.bak` 信封。API Key 不包含在内。
  *
@@ -56,6 +57,7 @@ data class BackupProvider(
     val isDefault: Boolean,
 )
 
+// ---- 导入预览与冲突策略 ----
 /** 导入冲突预览。 */
 @Serializable
 data class ImportPreview(

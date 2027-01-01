@@ -14,6 +14,7 @@ import com.rabbitc.hanbao.core.intent.IntentAppraisal
  */
 object RelationEscalation {
 
+    // ---- 亲疏序与方向判定 ----
     /** 亲疏序：数值越大越亲近。用于判断一次 kind 变化是升格还是降格。 */
     private val CLOSENESS = mapOf(
         RelationKind.ENEMY to 0,
@@ -60,6 +61,7 @@ object RelationEscalation {
     fun isCloseGroupConversion(from: RelationKind, to: RelationKind): Boolean =
         from != to && from in CLOSE_GROUP && to in CLOSE_GROUP
 
+    // ---- 用户当前表态 ----
     /**
      * 用户是否明确要求结束当前关系。
      *
@@ -83,6 +85,7 @@ object RelationEscalation {
      */
     fun hasUserCommitment(text: String): Boolean = COMMIT.any { it.containsMatchIn(text) }
 
+    // ---- 近期窗口回看 ----
     /** 近期用户消息里有没有明确表态（任一命中即可）。 */
     fun recentHasCommitment(recentUserTexts: List<String>): Boolean =
         recentUserTexts.any { hasUserCommitment(it) }

@@ -19,6 +19,7 @@ import kotlin.math.roundToInt
  */
 internal class PcmStreamPlayer(private val sampleRate: Int) {
 
+    // ---- 播放状态 ----
     private val playing = AtomicBoolean(false)
     private val released = AtomicBoolean(false)
     private var track: AudioTrack? = null
@@ -27,6 +28,7 @@ internal class PcmStreamPlayer(private val sampleRate: Int) {
 
     val isPlaying: Boolean get() = playing.get()
 
+    // ---- 播放生命周期 ----
     /** 创建并启动 AudioTrack；失败返回 false。 */
     fun start(): Boolean {
         if (released.get()) return false
@@ -109,6 +111,7 @@ internal class PcmStreamPlayer(private val sampleRate: Int) {
     }
 }
 
+// ---- 浮点采样转换 ----
 /** 浮点采样转小端序 PCM16 字节；先夹到 [-1, 1] 再取整，避免爆音。 */
 internal fun floatToPcm16(samples: FloatArray): ByteArray {
     val bytes = ByteArray(samples.size * 2)

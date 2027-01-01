@@ -38,6 +38,7 @@ import java.io.File
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
+    // ---- DAO 入口 ----
     /** 获取角色 DAO。 */
     abstract fun companionDao(): CompanionDao
 
@@ -113,6 +114,7 @@ abstract class AppDatabase : RoomDatabase() {
      */
     abstract fun pluginLogDao(): com.rabbitc.hanbao.core.plugin.PluginLogDao
 
+    // ---- 单例与版本元信息 ----
     companion object {
         @Volatile
         private var instance: AppDatabase? = null
@@ -122,8 +124,14 @@ abstract class AppDatabase : RoomDatabase() {
         /** 当前 schema 版本；从 v1 起算，改实体时与 @Database 的 version 同步提升。 */
         const val CURRENT_VERSION = 2
 
+        // ---- 迁移与旧库处置 ----
         /** v1 → v2：新增语音气泡波形缓存表 voice_waveforms（纯派生缓存，不改旧表）。 */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
+            /**
+             * 只创建派生缓存表，不修改既有表结构，重复执行也不会破坏旧数据。
+             *
+             * @param db 迁移期可写的 SQLite 数据库
+             */
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `voice_waveforms` (" +
@@ -161,6 +169,7 @@ abstract class AppDatabase : RoomDatabase() {
                 .forEach { runCatching { if (it.exists()) it.delete() } }
         }
 
+        // ---- 单实例构建 ----
         /**
          * 获取数据库单实例。
          * @param context 上下文

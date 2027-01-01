@@ -16,6 +16,7 @@ object PinyinIndex {
     /** 非 A-Z 的都进这一组。 */
     const val OTHER = "#"
 
+    // ---- 码位边界 ----
     /** A-Z 每段在 GB2312 里的起始码（高位 << 8 | 低位）。 */
     private val boundaries: List<Pair<Int, Char>> = listOf(
         0xB0A1 to 'A', // 啊
@@ -45,6 +46,7 @@ object PinyinIndex {
 
     private val gb2312: Charset = Charset.forName("GB2312")
 
+    // ---- 分组与排序 ----
     /** 名字归到哪个字母段；返回值一定是 A-Z 单字母或 [OTHER]。 */
     fun section(name: String): String {
         val first = name.trim().firstOrNull() ?: return OTHER

@@ -11,9 +11,12 @@ package com.rabbitc.hanbao.core.plugin
  * - 正文截断到 [MAX_BODY_CHARS]，避免单个插件刷屏把审计日志冲掉。
  */
 object PluginLog {
+    // ---- 级别与正文上限 ----
     const val MAX_BODY_CHARS = 320
     private val LEVELS = setOf("debug", "info", "warn", "error")
 
+    // ---- 日志行格式化 ----
+    // 仅首个参数命中级别词时才把它当级别，避免正文恰好以级别词开头被误吞；无参数时也会输出带前缀的空正文行。
     /**
      * 格式化输出。
      * @param pluginId 输入参数 pluginId

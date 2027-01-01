@@ -11,6 +11,7 @@ import kotlin.math.ln
  */
 object SummaryEntropy {
 
+    // ---- 统计结果 ----
     /** 摘要的信息熵统计结果。 */
     data class Stats(
         val bitsPerChar: Double,
@@ -18,6 +19,8 @@ object SummaryEntropy {
         val total: Int,
     )
 
+    // ---- 熵计算 ----
+    // 只统计字母与数字，按字符频次计算香农熵；无有效字符时返回全零，避免除零。
     /**
      * 构造实例。
      * @param text 文本
@@ -37,6 +40,8 @@ object SummaryEntropy {
         return Stats(entropy.coerceAtLeast(0.0), counts.size, chars.length)
     }
 
+    // ---- 展示标签 ----
+    // 固定用 Locale.US 输出小数点，避免系统区域设置把点号换成逗号影响比对。
     /**
      * 生成标签。
      * @param stats 输入参数 stats

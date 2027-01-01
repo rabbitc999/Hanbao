@@ -18,6 +18,7 @@ import com.rabbitc.hanbao.core.theme.ThemeStyle
  */
 class LegacyResetActivity : AppCompatActivity() {
 
+    // ---- 旧库确认流程 ----
     /**
      * 初始化页面：套主题并弹出不可取消的确认框。
      *
@@ -50,6 +51,7 @@ class LegacyResetActivity : AppCompatActivity() {
             .show()
     }
 
+    // ---- 启动参数 ----
     companion object {
         /** 旧库版本号；-1 表示文件存在但读不出版本。 */
         const val EXTRA_VERSION = "legacyDbVersion"

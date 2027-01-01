@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+// 构造参数：scope 为页面生命周期作用域，enabled 控制回填期间是否跳过自动保存，delayMs 为防抖等待时长，save 为实际落盘动作。
 /**
  * 编辑页自动保存：输入框停止改动 [delayMs] 毫秒后执行一次 [save]，
  * 期间任何新的输入都会重置计时；芯片 / 滑杆等非文本改动可调用 [trigger] 走同一条防抖路径。
@@ -26,6 +27,7 @@ class AutoSaveText(
     /** 当前待执行的防抖任务；每次新改动都取消旧任务重新计时，确保只在停手后写一次。 */
     private var job: Job? = null
 
+    // ---- 监听与触发 ----
     /** 监听一组输入框；任一输入框变动都会重新计时。 */
     fun watch(vararg inputs: EditText) {
         inputs.forEach { input ->
@@ -42,6 +44,7 @@ class AutoSaveText(
         schedule()
     }
 
+    // ---- 退出补写 ----
     /** 退出 Activity 前调用：有待落盘的改动就立刻补写，不等防抖。 */
     fun flush() {
         // 只有计时器还在等（job 活跃）才说明存在尚未落盘的改动；已触发过就别重复写。
@@ -53,6 +56,7 @@ class AutoSaveText(
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch { save() }
     }
 
+    // ---- 计时调度 ----
     /** 取消旧计时并重排：连续输入期间不会中途落库，只在最后一次改动后等 [delayMs]。 */
     private fun schedule() {
         job?.cancel()

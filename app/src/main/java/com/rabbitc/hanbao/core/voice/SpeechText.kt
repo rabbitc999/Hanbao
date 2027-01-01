@@ -18,6 +18,7 @@ import com.rabbitc.hanbao.core.reply.BareImageJson
  */
 object SpeechText {
 
+    // ---- 不可朗读内容识别规则 ----
     /** ```svg ... ``` / ```html ... ``` 等围栏块（含语言标记）。 */
     private val FENCED = Regex("```[a-zA-Z0-9]*[\\s\\S]*?```")
 
@@ -45,6 +46,7 @@ object SpeechText {
 
     private val WHITESPACE = Regex("\\s+")
 
+    // ---- 朗读文本清洗 ----
     /** 洗成能朗读的纯文字；没有可读内容时返回空串（调用方据此不播报）。 */
     fun clean(raw: String): String {
         if (raw.isBlank()) return ""
@@ -65,6 +67,7 @@ object SpeechText {
         return s.trim()
     }
 
+    // ---- 图片标记与列表预览 ----
     /** 这条消息里有没有图（决定预览要不要挂 `[图片]`）。 */
     fun hasImage(raw: String): Boolean =
         BareImageJson.parse(raw) != null ||

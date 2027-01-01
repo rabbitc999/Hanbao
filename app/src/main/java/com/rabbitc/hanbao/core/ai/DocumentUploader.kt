@@ -36,12 +36,15 @@ object DocumentUploader {
         .writeTimeout(120, TimeUnit.SECONDS)
         .build()
 
+    // ---- 能力推导与地址 ----
     /** 纯文本 / 表格用 `user_data`，PDF / Word 用 `text_recognition`；统一由桥接层决定。 */
     fun purposeFor(name: String): String = ProviderCapabilityBridge.purposeFor(name)
 
     /** 由聊天 Base URL 推导 Files API 地址；统一由桥接层决定。 */
     fun filesUrl(baseUrl: String): String = ProviderCapabilityBridge.filesUrl(baseUrl)
 
+    // ---- 上传与解析等待 ----
+    // 内部切到 IO 调度器，先做能力校验再上传；服务商报错原样抛出，不降级本地识别。
     /** 上传并等待解析完成，返回 file_id。 */
     suspend fun upload(endpoint: AiEndpointConfig, file: File, name: String): String =
         withContext(Dispatchers.IO) {

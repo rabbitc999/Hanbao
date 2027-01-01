@@ -11,6 +11,7 @@ package com.rabbitc.hanbao.core.prompt.template
  */
 object PromptTemplates {
 
+    // ---- 引擎与加载器状态 ----
     private val engine = TemplateEngine { name -> load(name) }
     private val cache = HashMap<String, String>()
 
@@ -18,6 +19,7 @@ object PromptTemplates {
     @Volatile
     private var assetLoader: ((String) -> String?)? = null
 
+    // ---- 对外入口 ----
     /**
      * 注入 Android 资产读取器；[com.rabbitc.hanbao.CompanionApp] 启动时调用一次。
      * 注入后清掉缓存，避免旧加载路径的内容残留在进程里。
@@ -35,6 +37,7 @@ object PromptTemplates {
     /** 取一段模板原文（给不想走渲染的兼容入口用）。 */
     fun snippet(name: String): String = load(name)
 
+    // ---- 模板读取与回退 ----
     /**
      * 加载。
      * @param name 名称

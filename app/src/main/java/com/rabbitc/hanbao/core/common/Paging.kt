@@ -8,6 +8,7 @@ package com.rabbitc.hanbao.core.common
  */
 object Paging {
 
+    // ---- 页数与页码范围 ----
     /**
      * 计算总页数。
      * @param total 总条数
@@ -28,6 +29,7 @@ object Paging {
     fun clampPage(page: Int, total: Int, pageSize: Int): Int =
         page.coerceIn(0, pageCount(total, pageSize) - 1)
 
+    // ---- 切片与页码展示 ----
     /**
      * 切出当前页切片。
      * @param items 条目列表

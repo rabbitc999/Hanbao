@@ -12,6 +12,7 @@ object ChatListPreview {
 
     private val IMAGE_EXTS = listOf(".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp")
 
+    // ---- 预览兜底 ----
     /**
      * 取最后一条消息的展示文本。
      *
@@ -33,6 +34,7 @@ object ChatListPreview {
         return if (name.isEmpty()) "[文件]" else "[文件: $name]"
     }
 
+    // ---- 文件名提取 ----
     /** 路径取文件名，兼容 Windows 反斜杠；空路径返回空串。 */
     private fun fileName(path: String): String =
         path.substringAfterLast('/').substringAfterLast('\\')

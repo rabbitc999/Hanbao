@@ -21,6 +21,7 @@ object CustomTraitsStore {
     @Serializable
     private data class Stored(val traits: List<CustomTrait> = emptyList())
 
+    // ---- 进程内缓存与无 Context 入口 ----
     /**
      * 进程内缓存。PromptAssembler 是纯 Kotlin（JVM 单测也跑），拿不到 Context，
      * 所以提示词侧读这份缓存；CompanionApp 冷启动和管理页改完后会刷新它。
@@ -37,6 +38,7 @@ object CustomTraitsStore {
         cached = catalog
     }
 
+    // ---- 持久化读写 ----
     /**
      * 加载。
      * @param context 上下文
@@ -61,6 +63,7 @@ object CustomTraitsStore {
         cached = catalog
     }
 
+    // ---- 目录增删改写 ----
     /** 新增一条；调用方先做 [CustomTraits.validateLabel] 校验。 */
     fun add(context: Context, trait: CustomTrait): CustomTraitCatalog {
         val next = CustomTraitCatalog(load(context).traits + trait)
@@ -82,6 +85,7 @@ object CustomTraitsStore {
         return next
     }
 
+    // ---- 偏好设置访问 ----
     /**
      * 读取偏好设置。
      * @param context 上下文

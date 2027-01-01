@@ -16,6 +16,7 @@ import java.security.MessageDigest
  * 字节码格式与 native 引擎严格绑定，但缓存只在进程内，进程重启即清空，不会跨引擎版本残留。
  */
 object LuaBytecodeCache {
+    // ---- 编译结果缓存 ----
     /** key → 字节码。编译与读取都发生在插件专用单线程，但用并发 map 兜住任意调用方。 */
     private val cache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
@@ -38,6 +39,7 @@ object LuaBytecodeCache {
         return bytes
     }
 
+    // ---- 缓存键与诊断 ----
     /** 供测试与诊断用的纯函数：缓存 key 只由源码内容与 chunk 名决定。 */
     fun cacheKey(source: String, chunkName: String): String {
         val digest = MessageDigest.getInstance("SHA-256")

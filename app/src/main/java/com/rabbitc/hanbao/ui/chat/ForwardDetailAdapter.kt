@@ -22,6 +22,7 @@ import com.rabbitc.hanbao.ui.avatar.AvatarPresets
  */
 class ForwardDetailAdapter : ListAdapter<ForwardItem, ForwardDetailAdapter.VH>(DIFF) {
 
+    // ---- 列表项创建与绑定 ----
     /**
      * 创建列表项 ViewHolder 并加载条目布局。
      *
@@ -43,6 +44,7 @@ class ForwardDetailAdapter : ListAdapter<ForwardItem, ForwardDetailAdapter.VH>(D
         holder.bind(getItem(position), previousAt)
     }
 
+    // ---- 气泡视图持有者 ----
     /**
      * VH 类。
      */
@@ -83,6 +85,7 @@ class ForwardDetailAdapter : ListAdapter<ForwardItem, ForwardDetailAdapter.VH>(D
         }
     }
 
+    // ---- 快照差异比较 ----
     private companion object {
         val DIFF = object : DiffUtil.ItemCallback<ForwardItem>() {
             // 同一会话里可能有多条内容一样、时间一样的消息（虽然少见），用位置无法区分；

@@ -19,11 +19,13 @@ object BareImageJson {
     /** 从裸 JSON 里提取出的单张图片（svg 或 html）。 */
     data class Image(val type: String, val content: String)
 
+    // ---- 宽松解析配置 ----
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
     }
 
+    // ---- 裸图片解析 ----
     /**
      * 解析。
      * @param raw 原始输入

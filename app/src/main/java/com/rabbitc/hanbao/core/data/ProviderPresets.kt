@@ -10,6 +10,7 @@ data class ProviderPreset(
 /** 内置服务商预设，提供默认 Base URL 与推荐模型。 */
 object ProviderPresets {
 
+    // ---- 内置预设 ----
     /**
      * 只填官方文档给出的 OpenAI Chat Completions 兼容地址；
      * 模型名用各家当前推荐的通用 / 高性价比档，用户可随时改或用获取模型列表重选。
@@ -34,6 +35,7 @@ object ProviderPresets {
         ProviderPreset("ElevenLabs", "https://api.elevenlabs.io", "eleven_v4"),
     )
 
+    // ---- 自定义兜底与地址匹配 ----
     /** 非预设 Base URL 的兜底选项：不填地址与模型，只用于 UI 标记自定义服务。 */
     const val OTHER_NAME = "其他"
     val other = ProviderPreset(OTHER_NAME, "", "")

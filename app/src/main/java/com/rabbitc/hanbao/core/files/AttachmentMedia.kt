@@ -17,6 +17,7 @@ object AttachmentMedia {
 
     private val lenientJson = Json { ignoreUnknownKeys = true }
 
+    // ---- 切片路径编解码 ----
     /** 切片路径 JSON 数组 → 路径列表；老数据 / 坏数据一律当空。 */
     fun decodeSlicePaths(raw: String): List<String> {
         if (raw.isBlank()) return emptyList()
@@ -29,6 +30,7 @@ object AttachmentMedia {
     fun encodeSlicePaths(paths: List<String>): String =
         if (paths.isEmpty()) "" else lenientJson.encodeToString(paths)
 
+    // ---- 图片判定与编码 ----
     /** 把磁盘路径编码为 data-url；读不到就跳过。 */
     fun encodeFile(path: String, mime: String = "image/jpeg"): String? = runCatching {
         val bytes = File(path).readBytes()
@@ -65,6 +67,7 @@ object AttachmentMedia {
         return src.mapNotNull { encodeFile(it) }
     }
 
+    // ---- 长图阅读说明 ----
     /** 长图的阅读顺序说明；普通图为空。 */
     fun imageNote(entity: AttachmentEntity): String {
         val count = decodeSlicePaths(entity.slicePaths).size

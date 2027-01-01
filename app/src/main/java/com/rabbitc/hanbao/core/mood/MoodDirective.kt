@@ -24,12 +24,14 @@ data class MoodDirective(
     val why: String = "",
 ) {
     companion object {
+        // ---- 协议常量 ----
         const val SENTINEL = "<<MOOD:"
 
         /** 协议标记；只负责剥掉，不生成。 */
         private const val LEGACY_SPLIT = "<<SPLIT>>"
         const val SILENCE_MARKER = "[[SILENCE]]"
 
+        // ---- 沉默占位 ----
         /** 从原始消息里识别历史沉默占位；不是占位返回 null。 */
         fun silenceNote(content: String): String? {
             if (!content.startsWith(SILENCE_MARKER)) return null
@@ -39,6 +41,7 @@ data class MoodDirective(
         private val PATTERN = Regex("""<<MOOD:\s*(.*?)\s*>>""")
         private val SILENCE_PATTERN = Regex("""\[\[SILENCE\]\](?:\|[^\[\]]*)?""")
 
+        // ---- 解析与剥离 ----
         /**
          * 解析并剥离情绪哨兵，返回（正文, 指令）。
          * 解析失败时正文照样剥掉，绝不让协议行漏进气泡。
@@ -56,6 +59,8 @@ data class MoodDirective(
                 .replace(LEGACY_SPLIT, "")
                 .trimEnd()
 
+        // ---- 字段解析 ----
+        // 逗号分字段、等号分键值；数值夹回合法区间，缺少或非法的 v/a 直接放弃整条指令，归属与理由做长度截断。
         /**
          * 解析。
          * @param raw 原始输入

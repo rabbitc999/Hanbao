@@ -4,6 +4,7 @@ import android.content.Context
 import com.rabbitc.hanbao.core.ai.AiEndpointConfig
 import com.rabbitc.hanbao.core.ai.ProviderCapabilityBridge
 
+// ---- 运行时配置 ----
 /**
  * 一次在线语音合成的运行时配置。
  *
@@ -23,6 +24,8 @@ data class LocalTtsConfig(
 /** 语音播报实现工厂：角色嘴巴选定本地时走本地合成，选定在线服务时走在线实现，否则走系统合成。 */
 object TtsOutputFactory {
 
+    // ---- 实现选择 ----
+    // 端点、密钥与能力声明齐备才返回配置；返回 null 时由 create 退到系统合成，不在这里抛异常。
     /**
      * 从 AI 端点解析在线合成配置；未声明能力、缺少密钥或目录未公开接口时返回 null。
      * @param endpoint 已解密的 AI 服务端点
@@ -33,6 +36,7 @@ object TtsOutputFactory {
         return TtsRuntimeConfig(tts, endpoint.apiKey)
     }
 
+    // 优先级为本地、在线、系统；失败提示统一经 onUnavailable 回调交给界面，不在此直接弹窗。
     /**
      * 创建播报实现。
      * @param context 上下文

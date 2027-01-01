@@ -18,12 +18,14 @@ import kotlinx.coroutines.withContext
  */
 object RecentMessageCache {
 
+    // ---- 状态与缓存 ----
     /** 每个会话预加载的消息条数。 */
     const val PRELOAD_LIMIT = 40
 
     /** conversationId → 最近 [PRELOAD_LIMIT] 条（按显示顺序：时间升序、同刻按 id 升序）。 */
     private val cache = LinkedHashMap<Long, List<MessageEntity>>()
 
+    // ---- 预加载与首帧读取 ----
     /**
      * 纯函数：从按时间倒序的 [latest]（DAO getLatest 的返回）里取最近 [limit] 条并翻正序。
      * 单独拎出来给 JVM 单测锁定口径，不依赖 Android。

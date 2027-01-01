@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentMap
  */
 object PluginTriggerEvaluator {
 
+    // ---- 评估上限与时间窗 ----
     /** 单次评估最多放行几条命中，防止一条消息唤起过多插件。 */
     const val MAX_HITS_PER_EVAL = 4
     /** 关键词匹配前对输入文本截断，避免超长文本拖慢扫描。 */
@@ -24,6 +25,7 @@ object PluginTriggerEvaluator {
     /** daily 触发的宽容窗口（分钟）：WorkManager 周期最小 15 分钟，不能卡死在某一分钟。 */
     const val DAILY_WINDOW_MINUTES = 8
 
+    // ---- 输入与声明模型 ----
     /** 一次评估的输入快照；无对应维度的字段给负值 / 空串即表示本次不检这类条件。 */
     data class Request(
         val kind: String,
@@ -45,9 +47,11 @@ object PluginTriggerEvaluator {
         val reason: String,
     )
 
+    // ---- 冷却键与单条匹配 ----
     /** 冷却表 key：`pluginId:triggerId`，同一触发器的冷却互不干扰。 */
     fun cooldownKey(pluginId: String, triggerId: String): String = "$pluginId:$triggerId"
 
+    // keyword 忽略大小写且先截断输入；daily 用分钟差落在宽容窗口内判定，不跨日取模；idle 的阈值解析失败视为永不满足。
     /**
      * 判断单条声明是否命中本次输入；不检查冷却，冷却由 [evaluate] 统一维护。
      */
@@ -68,6 +72,7 @@ object PluginTriggerEvaluator {
         }
     }
 
+    // ---- 批量评估 ----
     /**
      * 评估全部声明并执行冷却去重：命中后立刻写 [lastFired]，避免同一轮重复投递。
      *
@@ -106,6 +111,7 @@ object PluginTriggerEvaluator {
         return hits
     }
 
+    // ---- 本地时刻 ----
     /** 当前本地时刻的小时 / 分钟，纯函数包装便于复用。 */
     fun localTime(now: LocalTime = LocalTime.now()): Pair<Int, Int> = now.hour to now.minute
 }

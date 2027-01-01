@@ -16,11 +16,14 @@ object ChatSummarySettings {
 
     /** 角色档案 `personalityJson` 里的压缩思考键；缺键按 [DEFAULT_THINKING] 处理。 */
     const val JSON_KEY_THINKING = "summaryThinking"
+    /** 缺键或坏 JSON 时的兜底值：默认不开启压缩思考。 */
     const val DEFAULT_THINKING = false
 
+    // ---- 服务端模式映射 ----
     /** 把开关翻译成服务端的 thinkingMode：1 = 显式关闭，2 = 开启。 */
     fun thinkingMode(enabled: Boolean): Int = if (enabled) 2 else 1
 
+    // ---- 角色档案读取 ----
     /**
      * 从角色档案读取压缩时开启思考。
      *

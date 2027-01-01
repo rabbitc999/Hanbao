@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.rabbitc.hanbao.databinding.ItemMoreEntryBinding
 import com.rabbitc.hanbao.databinding.ItemMorePageBinding
 
+// ---- 入口数据模型 ----
 /**
  * 更多面板的图标入口：名称 + 图标 + 点击回调。
  *
@@ -33,9 +34,11 @@ class MorePanelAdapter(
     entries: List<MoreEntry>,
 ) : RecyclerView.Adapter<MorePanelAdapter.PageViewHolder>() {
 
+    // ---- 分页结果 ----
     /** 纯分页函数：每页最多 8 个入口；空列表也保留一页空面板。 */
     private val pages: List<List<MoreEntry>> = paginate(entries)
 
+    // ---- RecyclerView 生命周期回调 ----
     /**
      * 返回列表项总数。
      * @return Int 类型结果
@@ -64,6 +67,7 @@ class MorePanelAdapter(
         holder.bind(pages[position])
     }
 
+    // ---- 单页网格渲染 ----
     /**
      * PageViewHolder 类。
      */
@@ -104,7 +108,9 @@ class MorePanelAdapter(
         }
     }
 
+    // ---- 分页计算 ----
     companion object {
+        /** 每页入口数：4 列 × 2 行，固定网格保证翻页时高度一致。 */
         const val PAGE_SIZE = 8
 
         /**

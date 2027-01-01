@@ -14,12 +14,17 @@ object RichComponentSvg {
 
     /** 主题色由调用方按当前换肤传入，避免写死色值（AGENTS.md §2.1）。 */
     data class Palette(
+        /** 强调色，用于进度条填充、倒计时指针与按钮底色。 */
         val accent: String,
+        /** 底色，用于卡片背景与进度条轨道。 */
         val soft: String,
+        /** 主文字色。 */
         val text: String,
+        /** 次要文字色，用于数值等补充说明。 */
         val subText: String,
     )
 
+    // ---- 渲染入口 ----
     /**
      * 渲染。
      * @param component 输入参数 component
@@ -35,6 +40,8 @@ object RichComponentSvg {
     fun renderAll(components: List<RichComponent>, palette: Palette): List<String> =
         components.map { render(it, palette) }
 
+    // ---- 文本转义 ----
+    // 插件文案与默认值都可能含 XML 特殊字符，注入 SVG 前必须转义，避免破坏结构或注入标签。
     /**
      * 转义。
      * @param s 字符串
@@ -43,6 +50,7 @@ object RichComponentSvg {
         .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\"", "&quot;").replace("'", "&apos;")
 
+    // ---- 组件 SVG 绘制 ----
     /**
      * 进度。
      * @param c 输入参数 c

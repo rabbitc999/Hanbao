@@ -13,6 +13,7 @@ import com.rabbitc.hanbao.core.ai.ChatMessage
  */
 class LocalLlmClient {
 
+    // ---- 本机推理入口 ----
     /**
      * 发一次本机推理请求。
      *

@@ -16,6 +16,7 @@ package com.rabbitc.hanbao.core.about
  */
 object AboutStory {
 
+    // ---- 文档块定义 ----
     /** 解析后的文档块；每个子类对应一种 Markdown 元素。 */
     sealed class Block {
         /** `# 陪你说话的那一个` */
@@ -40,6 +41,7 @@ object AboutStory {
         data class Sign(val text: String) : Block()
     }
 
+    // ---- Markdown 解析 ----
     private const val FENCE = "```"
 
     /**
@@ -78,6 +80,7 @@ object AboutStory {
         return out
     }
 
+    // ---- 卡片摘要 ----
     /**
      * 关于页卡片上的摘要：取开头几段拼起来，交给布局去截行（`maxLines="5"`）。
      *

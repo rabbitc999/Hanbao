@@ -24,6 +24,7 @@ object ChatTimeLabels {
     /** 超过这个间隔就另起一组。 */
     const val GROUP_GAP_MS = 5 * 60 * 1000L
 
+    // ---- 时间格式与标签 ----
     private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
     /** 组内第一条消息上方显示的时间文本。 */
@@ -44,6 +45,7 @@ object ChatTimeLabels {
         }
     }
 
+    // ---- 分组判定 ----
     /**
      * 这条消息是否需要一条新的时间分隔。
      *

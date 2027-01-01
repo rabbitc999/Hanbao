@@ -11,6 +11,7 @@ package com.rabbitc.hanbao.core.ai
  */
 object AiFailurePolicy {
 
+    // ---- 重试上限与可恢复判定 ----
     /** 可恢复失败最多额外重生成的次数（不含首次请求）。 */
     const val MAX_REGENERATE = 1
 
@@ -31,6 +32,7 @@ object AiFailurePolicy {
         else -> false
     }
 
+    // ---- 失败文案与重生成提示 ----
     /**
      * 给用户看的失败原因：直接用异常自带的中文文案（[AiException] 已把状态码翻成可操作的提示）。
      * 非 [AiException] 的兜底异常取 message，仍取不到就用类名，绝不留空白气泡。

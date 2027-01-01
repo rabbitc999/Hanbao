@@ -8,12 +8,14 @@ package com.rabbitc.hanbao.core.ai
  */
 object LowBalanceAlert {
 
+    // ---- 口径常量与绑定模型 ----
     /** 低于这个数（元）就提醒；正好 0.10 不算低。 */
     const val LOW_THRESHOLD_YUAN = 0.10
 
     /** 只在这里描述机器人的绑定关系，避免纯逻辑层依赖 Room 实体。 */
     data class BoundBot(val id: Long, val boundProviderId: Long)
 
+    // ---- 余额判定 ----
     /**
      * 从余额信息里取可比较的人民币金额。
      *
@@ -35,6 +37,7 @@ object LowBalanceAlert {
         return yuan < LOW_THRESHOLD_YUAN
     }
 
+    // ---- 服务归属 ----
     /**
      * 每个在用服务被哪些角色占用：绑定了具体服务就用它，没绑定（id=0）就走默认服务。
      */
@@ -48,6 +51,7 @@ object LowBalanceAlert {
         return result
     }
 
+    // ---- 提醒文案 ----
     /**
      * 温暖提醒文案：说清楚谁的口粮快没了 + 可能回不动 + 记得投喂，
      * 语气是身边人提醒，不写错误 / 警告 / 请充值这种冷冰冰的话。

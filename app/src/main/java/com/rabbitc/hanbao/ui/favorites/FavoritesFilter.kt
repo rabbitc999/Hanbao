@@ -12,13 +12,19 @@ import java.time.ZoneId
  */
 object FavoritesFilter {
 
+    // ---- 时间窗口选项 ----
+    /** 不限制收藏时间。 */
     const val TIME_ALL = 0
+    /** 本地自然日当天 0 点起。 */
     const val TIME_TODAY = 1
+    /** 含今天在内的连续若干自然日。 */
     const val TIME_WEEK = 2
+    /** 含今天在内的连续若干自然日，跨度按月份口径。 */
     const val TIME_MONTH = 3
 
     val TIME_LABELS = listOf("全部", "今天", "近 7 天", "近 30 天")
 
+    // ---- 条件筛选与自然日起点 ----
     /**
      * 应用相关处理。
      *

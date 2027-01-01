@@ -10,6 +10,7 @@ class AiServiceResolver(private val db: AppDatabase) {
 
     private val vault = AndroidApiKeyVault()
 
+    // ---- 角色感官选择常量 ----
     companion object {
         /** 角色耳朵 / 眼睛 / 手掌 / 嘴巴：跟随大脑（默认、和大脑移植）。 */
         const val INHERIT_BRAIN = 0L
@@ -21,6 +22,7 @@ class AiServiceResolver(private val db: AppDatabase) {
         const val LOCAL_TTS = -2L
     }
 
+    // ---- 感官端点解析 ----
     /**
      * 按角色某个感官选择的 AI 服务解析端点。
      *
@@ -73,6 +75,7 @@ class AiServiceResolver(private val db: AppDatabase) {
         return if (voice.isNotEmpty()) endpoint.copy(ttsVoice = voice) else endpoint
     }
 
+    // ---- 大脑端点解析 ----
     /**
      * 解析配置。
      * @param companion 角色实体
@@ -143,6 +146,7 @@ class AiServiceResolver(private val db: AppDatabase) {
  * 返回正数表示要使用指定 id 的 AI 服务。
  */
 object ModalitySelection {
+    // ---- 选择计算 ----
     /** 按角色大脑绑定与某感官的取值，算出真正应查询的服务 id。 */
     fun providerId(boundProviderId: Long, modalityProviderId: Long): Long? =
         when (modalityProviderId) {
@@ -160,6 +164,7 @@ object ModalitySelection {
  * 因为跨厂商的 file_id 与图片 data-url 无法互通，指定别家服务并不会真正生效。
  */
 object ModalityToggle {
+    // ---- 开关与存储值互转 ----
     /** 开关是否打开；只有明确置为 -1 才算关闭，历史指定服务视为打开。 */
     fun isEnabled(providerId: Long): Boolean = providerId != AiServiceResolver.DISABLED
 
@@ -170,6 +175,7 @@ object ModalityToggle {
 
 /** 角色单一 AI 属性的归一化，便于单测；不再有服务级温度 / 深度思考可跟随。 */
 object AiPropertyOverride {
+    // ---- 角色 AI 属性归一化 ----
     /** 角色感情温度默认值，与界面滑杆初始值一致。 */
     const val DEFAULT_TEMPERATURE = 0.8
 

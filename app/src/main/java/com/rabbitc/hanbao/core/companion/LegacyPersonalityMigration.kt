@@ -23,6 +23,7 @@ object LegacyPersonalityMigration {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    // ---- 迁移键位定义 ----
     private const val KEY_CUSTOM_NOTE = "customNote"
     private const val KEY_ROLEPLAY = "roleplay"
     private const val KEY_LONG_DOC = "longDoc"
@@ -36,6 +37,8 @@ object LegacyPersonalityMigration {
         KEY_COOLDOWN_TARGET, KEY_COOLDOWN_TURNS,
     )
 
+    // ---- 档案归一化入口 ----
+    // 纯函数：空串与坏 JSON 原样返回，不阻塞启动；重复执行不会重复追加已并入的正文。
     /**
      * 迁移一条 `personalityJson`。
      *

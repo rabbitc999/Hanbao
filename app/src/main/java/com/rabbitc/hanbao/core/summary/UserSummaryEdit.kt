@@ -21,6 +21,7 @@ object UserSummaryEdit {
     /** 一次落库的内容：文本 + 游标。游标始终沿用会话原值。 */
     data class Write(val text: String, val cursor: Int)
 
+    // ---- 纯文本计算 ----
     /**
      * 用户改写：只去首尾空白、限长，不压平换行也不去列表符号——用户写下的结构就是他要的记忆。
      *
@@ -31,6 +32,7 @@ object UserSummaryEdit {
     /** 删除：文本清空，游标原样带回（这是真失忆的关键，别顺手清零）。 */
     fun clear(cursor: Int): Write = Write("", cursor)
 
+    // ---- 会话落库 ----
     /** 把用户改写的摘要写回会话，游标不动。 */
     suspend fun save(db: AppDatabase, conversationId: Long, raw: String) {
         val conv = db.conversationDao().getById(conversationId) ?: return

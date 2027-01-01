@@ -9,6 +9,7 @@ package com.rabbitc.hanbao.core.local
  */
 internal object LocalLlmNative {
 
+    // ---- 库加载与后端信息 ----
     /** 原生库是否加载成功；--no-llm / --no-onnx 裁剪包不带 libhanbao_llm.so，这里为 false。 */
     val available: Boolean = runCatching { System.loadLibrary("hanbao_llm") }.isSuccess
 
@@ -18,12 +19,14 @@ internal object LocalLlmNative {
     /** 当前 llama.cpp 的构建与后端信息，排查性能问题时打日志用。 */
     external fun nativeSystemInfo(): String
 
+    // ---- 模型加载与释放 ----
     /** 加载模型并建上下文，返回句柄；0 表示失败。 */
     external fun nativeLoad(path: String, nCtx: Int, nThreads: Int): Long
 
     /** 释放模型与上下文。 */
     external fun nativeFree(handle: Long)
 
+    // ---- 生成、中止与错误 ----
     /**
      * 用完整提示词生成一段回复，返回 UTF-8 字节；null 表示失败或被取消且无产出。
      */

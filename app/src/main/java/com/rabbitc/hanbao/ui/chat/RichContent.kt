@@ -13,6 +13,7 @@ import com.rabbitc.hanbao.core.voice.SpeechText
  */
 object RichContent {
 
+    // ---- 拆分结果模型 ----
     /**
      * Block 类。
      */
@@ -26,6 +27,8 @@ object RichContent {
     /** 能渲染成图的语言标记；`xml` 也算（很多模型写 SVG 时标 xml）。 */
     private val RENDERABLE = setOf("svg", "html", "htm", "xml")
 
+    // ---- 围栏与裸 JSON 解析 ----
+    // 先兼容历史裸 JSON，再扫描三反引号围栏；未闭合围栏与流式半成品当普通文字保留，非可渲染语言留在正文。
     /**
      * 解析相关处理。
      *
@@ -80,6 +83,7 @@ object RichContent {
         return Parsed(normalize(text.toString()), blocks)
     }
 
+    // ---- 显示归一化 ----
     /**
      * 显示前的空行归一化：连续 3 个以上换行压成一个空行（`\n\n`）。
      *
@@ -92,6 +96,7 @@ object RichContent {
             .replace(EXTRA_BLANK_LINES, "\n\n")
             .trim()
 
+    // ---- 列表预览 ----
     /**
      * 消息列表用的一行预览。
      *

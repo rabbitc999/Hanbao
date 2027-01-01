@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit
  */
 object PluginUrlImporter {
 
+    // ---- 体积上限与客户端配置 ----
     /** 插件包体积上限：插件是 Lua 脚本 + 资源，32MB 足够，避免误下大文件塞满缓存。 */
     const val MAX_ZIP_BYTES = 32L * 1024 * 1024
 
@@ -39,6 +40,7 @@ object PluginUrlImporter {
         .followRedirects(true)
         .build()
 
+    // ---- 地址校验 ----
     /**
      * 校验下载地址；返回 null 表示可用，否则返回给用户看的中文原因。
      * 用 java.net.URI 而不是 android.net.Uri，保证这一步能在 JVM 单测里跑。
@@ -53,6 +55,7 @@ object PluginUrlImporter {
         return null
     }
 
+    // ---- 下载与体积检查 ----
     /**
      * 下载 zip 到 [cacheDir] 并返回临时文件；非 2xx、空响应、超限都会抛 [IOException]。
      * [client] 可注入以便用 MockWebServer 测试。
@@ -97,6 +100,7 @@ object PluginUrlImporter {
         return IOException(if (mb > 0) "插件包超过 ${mb}MB" else "插件包超过 $maxBytes 字节")
     }
 
+    // ---- 下载安装编排 ----
     /**
      * 下载 + 安装一步到位，返回导入结果（含需用户确认覆盖的冲突）；任何失败都收敛为 [PluginInstaller.ImportResult.Failed]。
      */

@@ -13,6 +13,7 @@ import com.rabbitc.hanbao.core.data.db.AppDatabase
  */
 object LocalModelActivation {
 
+    // ---- 启用与落库 ----
     /**
      * 启用某个档位：写入或更新本机服务行，并设为默认服务。
      *
@@ -51,6 +52,7 @@ object LocalModelActivation {
         return entity.copy(id = id)
     }
 
+    // ---- 当前状态查询 ----
     /** 当前启用的本机服务行（协议匹配）；没有返回 null。 */
     suspend fun active(db: AppDatabase): AiProviderEntity? =
         db.aiProviderDao().getAll().firstOrNull { it.protocol == LocalLlmProtocol.PROTOCOL }

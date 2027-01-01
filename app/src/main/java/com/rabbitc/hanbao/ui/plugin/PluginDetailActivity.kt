@@ -19,11 +19,13 @@ import kotlinx.coroutines.launch
 
 /** 插件详情：基本信息、权限清单、卸载入口。 */
 class PluginDetailActivity : AppCompatActivity() {
+    // ---- 页面状态与启动参数 ----
     private lateinit var binding: ActivityPluginDetailBinding
     private val manager by lazy { (application as CompanionApp).pluginManager }
     private lateinit var pluginId: String
 
     companion object {
+        /** 启动参数键：传入要查看详情的插件 id，缺失时按空 id 处理并提示插件不存在。 */
         const val EXTRA_PLUGIN_ID = "plugin_id"
         /**
          * 构造启动本页的 Intent。
@@ -37,6 +39,7 @@ class PluginDetailActivity : AppCompatActivity() {
             Intent(context, PluginDetailActivity::class.java).putExtra(EXTRA_PLUGIN_ID, pluginId)
     }
 
+    // ---- 生命周期初始化 ----
     /**
      * 初始化页面：设置主题、加载布局、绑定视图与监听器。
      * 主题必须在 inflate 前套用，否则 ?attr/ 颜色会定型错误。
@@ -57,6 +60,7 @@ class PluginDetailActivity : AppCompatActivity() {
         render()
     }
 
+    // ---- 详情渲染 ----
     /**
      * 根据当前状态刷新界面。
      * 状态集中渲染，避免多处零散更新导致不一致。
@@ -96,6 +100,7 @@ class PluginDetailActivity : AppCompatActivity() {
         }
     }
 
+    // ---- 卸载确认 ----
     /**
      * 确认Uninstall。
      */

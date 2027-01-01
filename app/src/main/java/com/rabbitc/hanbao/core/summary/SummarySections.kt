@@ -18,11 +18,13 @@ data class SummarySections(
     val legacy: String = "",
 ) {
 
+    // ---- 分段判定 ----
     /** 是否按三段处理：至少有一个已知标签，且不是整段旧格式。 */
     val isSegmented: Boolean
         get() = legacy.isBlank() && (current.isNotBlank() || past.isNotBlank() || core.isNotBlank())
 
     companion object {
+        // ---- 结构标签与拆合 ----
         const val CURRENT_LABEL = "当前仍成立："
         const val PAST_LABEL = "过往："
         const val CORE_LABEL = SingleChatSummarizer.CORE_LABEL
@@ -69,6 +71,7 @@ data class SummarySections(
             return parts.joinToString(" ")
         }
 
+        // ---- 单行归一化 ----
         /** 段内换行 / 制表收成普通空格，保持落库是一行。 */
         private fun flatten(text: String): String = text
             .replace(Regex("[\\r\\n\\t]+"), " ")

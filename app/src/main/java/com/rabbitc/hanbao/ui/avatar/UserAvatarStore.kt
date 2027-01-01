@@ -14,6 +14,7 @@ import java.io.File
  */
 object UserAvatarStore {
 
+    // ---- 存储位置与解码缓存 ----
     private const val PREFS = "local_ui"
     private const val KEY_PATH = "user_avatar_path"
     private const val FILE_NAME = "user.png"
@@ -36,12 +37,14 @@ object UserAvatarStore {
      */
     private fun file(context: Context) = File(File(context.filesDir, "avatar"), FILE_NAME)
 
+    // ---- 当前头像查询 ----
     /** 存图路径；文件不存在时返回 null（视为使用默认头像）。 */
     fun currentPath(context: Context): String? {
         val path = prefs(context).getString(KEY_PATH, null) ?: return null
         return path.takeIf { File(it).exists() }
     }
 
+    // ---- 保存与恢复 ----
     /**
      * 保存裁剪页导出的方图。裁剪页已经按用户选的区域出图，这里只搬到正式路径，
      * 不再做二次居中裁剪，否则裁剪白做了。
@@ -79,6 +82,7 @@ object UserAvatarStore {
         cachedStamp = null
     }
 
+    // ---- 视图绑定与解码 ----
     /** 供列表 / 预览绑定：有自定义图就用它，否则回落到默认矢量头像。 */
     fun bind(view: ShapeableImageView, context: Context) {
         val bitmap = bitmap(context)

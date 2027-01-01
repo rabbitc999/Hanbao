@@ -9,6 +9,7 @@ package com.rabbitc.hanbao.core.relation
  * **关系不看性别**：基友不一定是男生，闺蜜不一定是女生——类型和角色性别是两条独立的轴。
  * 用户自己选什么性别、角色是什么性别，都不影响能选哪些关系类型。
  */
+// ---- 关系类型 ----
 enum class RelationKind(
     val label: String,
     /** 列表里显示的简称。 */
@@ -29,6 +30,7 @@ enum class RelationKind(
     CUSTOM("自定义", "自定义", "你自己设定的关系，说话的分寸和边界按你写的来"),
     ;
 
+    // ---- 存储键与编解码 ----
     companion object {
         const val KEY = "relationKind"
         /** 自定义关系在 kind 存储值里的前缀：`CUSTOM:师徒`。 */
@@ -36,6 +38,7 @@ enum class RelationKind(
         /** 自定义关系最多几个字——这段要进 prompt 按 token 计费，不让它变成长句子。 */
         const val CUSTOM_MAX = 10
 
+        // 未知或空的存储值退回陌生人，避免旧档案或外部导入带入无法识别的枚举名；自定义前缀只判类别，文字由 customText 取。
         /**
          * 按键解析。
          * @param raw 原始输入
@@ -63,6 +66,7 @@ enum class RelationKind(
     }
 }
 
+// ---- 关系档案 ----
 /**
  * 关系档案 = 类型 + 性别设定 + 自定义称谓。
  *

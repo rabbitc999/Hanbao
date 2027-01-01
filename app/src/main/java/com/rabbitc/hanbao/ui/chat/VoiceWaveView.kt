@@ -27,6 +27,7 @@ class VoiceWaveView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
 
+    // ---- 绘制状态与动画循环 ----
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val rect = RectF()
 
@@ -64,6 +65,7 @@ class VoiceWaveView @JvmOverloads constructor(
         }
     }
 
+    // ---- 柱值输入 ----
     /** 静态设置柱值（历史语音气泡）；空数组回到占位波形。 */
     fun setBars(values: FloatArray) {
         stopAnimation()
@@ -94,6 +96,7 @@ class VoiceWaveView @JvmOverloads constructor(
         }
     }
 
+    // ---- 重置、生命周期与绘制 ----
     /** 回到占位波形并停掉动画（录音开始 / 结束时调用）。 */
     fun reset() {
         stopAnimation()
@@ -112,6 +115,10 @@ class VoiceWaveView @JvmOverloads constructor(
         super.onDetachedFromWindow()
     }
 
+    /**
+     * 未指定尺寸时按密度给出固定的默认宽高，避免波形柱把气泡撑大或压扁；
+     * 外层布局仍可通过 MeasureSpec 覆盖。
+     */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val defW = (60 * resources.displayMetrics.density).toInt()
         val defH = (24 * resources.displayMetrics.density).toInt()
@@ -121,6 +128,10 @@ class VoiceWaveView @JvmOverloads constructor(
         )
     }
 
+    /**
+     * 按当前柱值居中绘制圆角竖条；无数据时画占位波形，避免空白或加载失败时布局跳动。
+     * 柱高由 0..1 归一化值映射，最小高度保留圆角直径。
+     */
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()

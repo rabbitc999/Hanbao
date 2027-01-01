@@ -24,12 +24,14 @@ import kotlin.random.Random
  */
 object AvatarMigrator {
 
+    // ---- 预设池与解析配置 ----
     private val json = Json { ignoreUnknownKeys = true }
 
     private val MALE_KEYS = listOf("m1", "m2")
     private val FEMALE_KEYS = listOf("f1", "f2")
     private const val NEUTRAL_KEY = "bunny"
 
+    // ---- 迁移决策入口 ----
     /**
      * 算出一条角色记录迁移后该用的头像 key。
      *
@@ -50,6 +52,7 @@ object AvatarMigrator {
         return pool[Random(companionId).nextInt(pool.size)]
     }
 
+    // ---- 用户图片与性别判定 ----
     /** 用户自己上传 / 分享导入的图片，不是预设 key，迁移不能动。 */
     private fun isUserImage(ref: String): Boolean =
         ref.startsWith("file:", ignoreCase = true) ||

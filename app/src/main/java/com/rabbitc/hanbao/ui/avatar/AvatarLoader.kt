@@ -25,8 +25,10 @@ object AvatarLoader {
     /** 通知栏圆形头像边长（px）：256px 源图下采样到 192，清晰且不撑大通知 binder。 */
     private const val NOTIFY_ICON_PX = 192
 
+    // 进程内缓存：key 为路径加文件修改时间，替换头像后旧键自动失效。
     private val cache = HashMap<String, Bitmap>()
 
+    // ---- 通知大图标与圆形裁剪 ----
     /**
      * 通知栏右侧大图标：用角色自己的头像（自定义上传优先，否则按角色 id / 预设 key 回落预设头像）。
      *
@@ -59,6 +61,7 @@ object AvatarLoader {
         return out
     }
 
+    // ---- 视图绑定 ----
     /** 统一的绑定入口：有自定义图就显示它，否则回落到预设头像。 */
     fun bind(view: ShapeableImageView, companionId: Long, avatarRef: String?) {
         val bitmap = customBitmap(avatarRef)
@@ -67,6 +70,7 @@ object AvatarLoader {
         }
     }
 
+    // ---- 自定义头像缓存 ----
     /** 读取自定义头像文件（带按修改时间的缓存）。 */
     fun customBitmap(avatarRef: String?): Bitmap? {
         if (avatarRef.isNullOrBlank() || !avatarRef.startsWith(FILE_PREFIX)) return null
@@ -81,6 +85,7 @@ object AvatarLoader {
         return decoded
     }
 
+    // ---- 裁剪结果落盘 ----
     /**
      * 保存裁剪页导出的方图。
      *

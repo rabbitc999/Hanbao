@@ -15,11 +15,15 @@ import kotlinx.coroutines.launch
 /** 设置页业务逻辑：主动消息开关 / 空闲时长 / 免打扰时段 / 清除全部数据。 */
 class SettingsViewModel(private val db: AppDatabase) : ViewModel() {
 
+    // ---- 设置状态与异步加载 ----
+    /** 主动消息总开关；从设置表异步读取，关闭时不安排主动触发。 */
     val proactiveEnabled = MutableStateFlow(false)
 
     /** 安静多久后主动发消息（分钟，最短 15，步进 15）。 */
     val idleMinutes = MutableStateFlow(8 * 60)
+    /** 免打扰起始小时，取本地时区的 0 到 23。 */
     val quietStart = MutableStateFlow(22)
+    /** 免打扰结束小时，取本地时区的 0 到 23；可以跨零点，如从夜间到次日清晨。 */
     val quietEnd = MutableStateFlow(8)
 
     init {
@@ -37,6 +41,7 @@ class SettingsViewModel(private val db: AppDatabase) : ViewModel() {
         }
     }
 
+    // ---- 设置项写入 ----
     /**
      * 设置主动。
      *
@@ -81,6 +86,7 @@ class SettingsViewModel(private val db: AppDatabase) : ViewModel() {
         viewModelScope.launch { db.appSettingsDao().setInt("quiet_end_hour", h) }
     }
 
+    // ---- 数据清除与工厂入口 ----
     /** 彻底清除全部本地数据，完成后回调。 */
     fun clearAll(onDone: () -> Unit) {
         viewModelScope.launch {

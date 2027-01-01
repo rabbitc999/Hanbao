@@ -11,6 +11,7 @@ import kotlin.math.max
  */
 object CropGeometry {
 
+    // ---- 变换模型 ----
     /** 缩放 + 平移。offset 是图片中心相对裁剪框中心的位移（view 像素）。 */
     data class Transform(
         val scale: Float = 1f,
@@ -18,6 +19,7 @@ object CropGeometry {
         val offsetY: Float = 0f,
     )
 
+    // ---- 边界约束 ----
     /** 刚好让图片盖住裁剪框的缩放，也就是允许的最小缩放。 */
     fun coverScale(bitmapWidth: Int, bitmapHeight: Int, side: Float): Float {
         if (bitmapWidth <= 0 || bitmapHeight <= 0 || side <= 0f) return 1f
@@ -37,6 +39,7 @@ object CropGeometry {
         )
     }
 
+    // ---- 缩放与裁剪 ----
     /**
      * 以 `(focalX, focalY)` 为锚点缩放：锚点下的那一点图片内容保持不动。
      *
@@ -72,6 +75,7 @@ object CropGeometry {
         )
     }
 
+    // ---- 坐标换算 ----
     /**
      * 图片像素 -> 目标方图像素的矩阵参数 `[scaleX, scaleY, translateX, translateY]`。
      *

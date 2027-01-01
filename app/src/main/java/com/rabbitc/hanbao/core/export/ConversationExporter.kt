@@ -18,9 +18,11 @@ import java.util.Locale
  */
 object ConversationExporter {
 
+    // ---- 导出行模型 ----
     /** 导出文本里的一行：时间、发言人与正文。 */
     data class Line(val time: Long, val speaker: String, val text: String)
 
+    // ---- 消息转行 ----
     /**
      * @param messages 按时间正序的消息（含 system 提示行）
      * @param companionName 角色名，非 user 的消息都归到这个名字下
@@ -51,6 +53,8 @@ object ConversationExporter {
     }.trim()
 
 
+    // ---- 文本与 Markdown 渲染 ----
+    // 标题非空才加页眉；正文按原样拼接，不做 Markdown 转义，时间戳按中国时区格式化。
     /** 纯文本：`[2026-12-06 15:30] 小雪：在呢`。 */
     fun toText(lines: List<Line>, title: String = ""): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA)
@@ -76,6 +80,7 @@ object ConversationExporter {
         return sb.toString().trim()
     }
 
+    // ---- 文件名 ----
     /**
      * 文件名：`小雪-20261206-1530.md`。
      *

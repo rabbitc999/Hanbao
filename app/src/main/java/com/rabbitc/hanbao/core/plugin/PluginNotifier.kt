@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object PluginNotifier {
 
+    // ---- 通道与限流常量 ----
     private const val CHANNEL_ID = "plugin_notices"
     const val MAX_TITLE_CHARS = 60
     const val MAX_BODY_CHARS = 240
@@ -31,6 +32,7 @@ object PluginNotifier {
     /** 进程级通知时间窗，key 为 pluginId。 */
     private val recent = ConcurrentHashMap<String, MutableList<Long>>()
 
+    // ---- 频率闸门 ----
     /**
      * 频率闸门（纯 JVM 可测）：只保留最近一分钟的时间戳，超限直接拒。
      * @param pluginId 插件 id
@@ -49,6 +51,7 @@ object PluginNotifier {
         return true
     }
 
+    // ---- 通知发送 ----
     /** 发一条插件通知；返回 false 表示无权限、超频或系统拒绝。 */
     fun notify(context: Context, pluginId: String, title: String, body: String): Boolean {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
@@ -85,6 +88,7 @@ object PluginNotifier {
         }.getOrDefault(false)
     }
 
+    // ---- 通知标识 ----
     /** 通知 id 只由插件 id 决定，同一插件的新提醒覆盖旧的，不堆一栏。 */
     internal fun notificationId(pluginId: String): Int =
         9000 + (pluginId.hashCode().toUInt() % 10_000u).toInt()

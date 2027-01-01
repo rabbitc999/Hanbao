@@ -18,11 +18,13 @@ import com.rabbitc.hanbao.core.mood.MoodDirective
  */
 class SpeechBaseline {
 
+    // ---- 基线状态 ----
     /** 最近一次在消息列表里看到的最大 assistant id，用来判断有没有新回复。 */
     private var lastSeenId = 0L
 
     private var baselineSet = false
 
+    // ---- 新回复判定 ----
     /** 空会话里刚发出第一条：没有历史可当基线，回过来这条要读。 */
     fun startFresh() {
         lastSeenId = 0L

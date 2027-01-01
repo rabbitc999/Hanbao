@@ -8,10 +8,12 @@ package com.rabbitc.hanbao.core.companion
  */
 object PersonalitySliders {
 
+    // ---- 滑块键名 ----
     const val OBEDIENCE = "服从倾向"
     const val DOMINANCE = "支配倾向"
     const val LEGACY_CONTROL = "掌控感"
 
+    // ---- 支配与服从合并 ----
     /**
      * 归一化处理。
      * @param raw 原始输入

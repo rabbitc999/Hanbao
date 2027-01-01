@@ -10,6 +10,7 @@ package com.rabbitc.hanbao.core.plugin
  */
 object PluginLogSanitizer {
 
+    // ---- 脱敏规则与入口 ----
     private val SECRET = Regex("(?i)(sk-[a-z0-9_\\-]{6,}|bearer\\s+[a-z0-9._\\-]{6,}|ks:[a-z0-9._\\-]{6,})")
     private val DATA_URL = Regex("data:image/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+")
 

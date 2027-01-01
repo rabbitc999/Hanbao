@@ -9,6 +9,7 @@ package com.rabbitc.hanbao.core.chat
  * 句末标点同理：原文照常存、照常进 prompt，开关打开后只在渲染气泡时抹掉末尾标点。
  */
 object ChatDisplayPolicy {
+    // ---- 偏好开关与默认值 ----
     /** 标题栏是否显示关系类型（称谓）。 */
     const val KEY_SHOW_RELATION_KIND = "chat_show_relation_kind"
     /** 显示气泡时抹掉正文末尾的句读标点；消息原文不变。 */
@@ -25,6 +26,8 @@ object ChatDisplayPolicy {
         '，', ',', '、', '；', ';', '：', ':',
     )
 
+    // ---- 气泡文本清洗 ----
+    // 只作用于展示文本，不写回消息表，也不影响送给模型的上下文。
     /**
      * 只处理气泡正文的尾巴，不改数据库里的消息内容。
      *

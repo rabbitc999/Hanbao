@@ -37,6 +37,7 @@ class DashScopeTranscriber(
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) : OnlineTranscriber {
 
+    // ---- 标识与取消 ----
     override val id: String = "dashscope-asr"
 
     @Volatile
@@ -48,6 +49,7 @@ class DashScopeTranscriber(
         currentCall = null
     }
 
+    // ---- 音频编码与转写请求 ----
     /** 把 16 位 PCM WAV 编成 Data URI 并同步取回转写文本。 */
     override suspend fun transcribe(wav: File): OnlineTranscriber.Result =
         withContext(Dispatchers.IO) {

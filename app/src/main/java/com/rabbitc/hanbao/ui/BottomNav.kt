@@ -26,9 +26,11 @@ import com.rabbitc.hanbao.ui.settings.SettingsActivity
  */
 object BottomNav {
 
+    // ---- 根页标识 ----
     /** 当前高亮哪一个 tab。 */
     enum class Tab { MESSAGES, CONTACTS, SETTINGS }
 
+    // ---- 根页绑定与切换 ----
     /**
      * 把底部导航视图绑定到当前根页：高亮 [current] 对应 tab，其余 tab 注册点击跳转。
      *
@@ -77,6 +79,7 @@ object BottomNav {
         activity.finish()
     }
 
+    // ---- 控件与目标映射 ----
     /**
      * 把 tab 映射到其图标 ImageView 的资源 id。
      * @param tab 目标 tab

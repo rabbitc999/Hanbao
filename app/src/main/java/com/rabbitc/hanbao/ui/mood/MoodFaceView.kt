@@ -25,6 +25,7 @@ class MoodFaceView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
 
+    // ---- 档位与画笔 ----
     private var grade: MoodGrade = MoodGrade.CALM
 
     private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -38,6 +39,8 @@ class MoodFaceView @JvmOverloads constructor(
         color = ContextCompat.getColor(context, R.color.white)
     }
 
+    // ---- 档位更新 ----
+    // 相同档位跳过重绘，避免列表复用时无谓 invalidate。
     /**
      * 设置Grade。
      *
@@ -49,6 +52,8 @@ class MoodFaceView @JvmOverloads constructor(
         invalidate()
     }
 
+    // ---- 测量与绘制 ----
+    // 测量成正方形并设最小边长，避免父布局给极端尺寸时脸被压扁或不可见。
     /**
      * 测量视图自身尺寸。
      * 需要精确控制比例尺寸时覆写。

@@ -20,6 +20,7 @@ object TokenEstimator {
     private const val CJK_WEIGHT = 0.6
     private const val OTHER_WEIGHT = 0.3
 
+    // ---- 估算与截断 ----
     /**
      * 估算文本的 token 数。
      *
@@ -54,6 +55,7 @@ object TokenEstimator {
         return sb.toString()
     }
 
+    // ---- 字符权重判定 ----
     /** 汉字：基本区 + 扩展 A + 兼容表意文字 + 全角假名，按中文权重。 */
     private fun isCjk(c: Char): Boolean {
         val cp = c.code

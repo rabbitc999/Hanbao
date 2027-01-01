@@ -13,6 +13,7 @@ import com.rabbitc.hanbao.core.prompt.template.PromptTemplates
  */
 object CareFrequency {
 
+    // ---- 口径常量与类别表 ----
     /** 达到这个次数后提示词直接告诉模型已经够多了。 */
     const val ENOUGH_COUNT = 3
 
@@ -54,6 +55,7 @@ object CareFrequency {
     /** 关心表达统计：命中次数与最近提到的类别列表。 */
     data class Stats(val count: Int, val recent: List<String>)
 
+    // ---- 统计与动态区注入 ----
     /**
      * 从历史消息里统计关心次数与最近提过的类别（只看最近 [WINDOW_MESSAGES] 条里的助手消息）。
      * @param history 时间正序的历史消息（含 user / assistant 等）

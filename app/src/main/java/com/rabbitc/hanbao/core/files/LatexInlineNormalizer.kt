@@ -17,6 +17,7 @@ package com.rabbitc.hanbao.core.files
  */
 object LatexInlineNormalizer {
 
+    // ---- 定界符匹配规则 ----
     /** 行内 `$...$`：前后不能紧邻另一个 `$`（排除 `$$`），内容非空且不含换行。 */
     private val INLINE_DOLLAR = Regex("""(?<!\$)\$([^$\n]+)\$(?!\$)""")
 
@@ -29,6 +30,7 @@ object LatexInlineNormalizer {
     /** 同一行的 `\[...\]` 块级；跨行的由 [normalize] 里的状态机处理。 */
     private val BLOCK_BRACKET_SINGLE = Regex("""\\\[([^\n]+?)\\\]""")
 
+    // ---- 公式存在性判定 ----
     /**
      * 这段文本里是否出现任意一种可归一化的公式定界符。
      * 给 md 判定用：只有公式、没有标题/表格/粗体的文档也要按 Markdown 渲染。
@@ -42,6 +44,7 @@ object LatexInlineNormalizer {
                 t == "\$\$" || t.startsWith("\\[")
             }
 
+    // ---- 全文归一化 ----
     /**
      * 执行归一化。返回新字符串，输入不变。
      *

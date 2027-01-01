@@ -26,12 +26,14 @@ data class MoodProfile(
     val attachment: AttachmentStyle,
 ) {
     companion object {
+        // ---- 默认参数与解析配置 ----
         const val DEFAULT_HOME_V = 0.15
         const val DEFAULT_HOME_A = 0.35
         const val DEFAULT_TENSION_THRESHOLD = 0.7
 
         private val json = Json { ignoreUnknownKeys = true }
 
+        // ---- 从人格档案推导 ----
         /** 从人格 JSON 里只取推导情绪参数需要的几个字段。 */
         @Serializable
         private data class RawPersonality(
@@ -88,6 +90,7 @@ data class MoodProfile(
             }
         }
 
+        // ---- 关键词匹配 ----
         /**
          * 是否含有任一项。
          * @param text 文本

@@ -20,6 +20,7 @@ import java.util.Locale
  */
 object RuntimeTimeContext {
 
+    // ---- 注入标记与时间格式 ----
     // 这两个标记同时供测试断言与 DshContext 识别；模板 runtime_time.tmpl 里的首尾与此处保持一致。
     const val HEADER =
         "<system-reminder>\n" +
@@ -29,6 +30,7 @@ object RuntimeTimeContext {
     /** ISO 8601，带数字偏移，例如 2026-12-07T11:49:11+08:00。 */
     private val ISO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
 
+    // ---- 时间块渲染 ----
     /**
      * @param now 采样时刻（毫秒）
      * @param zoneId 用户设备时区
@@ -55,6 +57,7 @@ object RuntimeTimeContext {
         ).trim()
     }
 
+    // ---- 经过时长计算 ----
     /** 紧凑的经过时长；时钟倒退时钳到不到 1 分钟。 */
     fun elapsedText(now: Long, lastMessageAt: Long?): String {
         if (lastMessageAt == null) return "这是本次对话的第一条消息"

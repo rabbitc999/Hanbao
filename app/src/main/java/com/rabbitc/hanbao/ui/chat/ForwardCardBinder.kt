@@ -11,6 +11,8 @@ import com.rabbitc.hanbao.databinding.ViewForwardChatCardBinding
  * 只负责转发卡片的文字和点击；气泡左右 / 多选勾选由 adapter 管。
  */
 object ForwardCardBinder {
+    // ---- 卡片绑定 ----
+    // 多选态下点击与长按均切换选中，非多选态长按吞掉事件以免触发气泡长按菜单。
     /**
      * 把数据绑定到视图或控件。
      *
@@ -40,6 +42,8 @@ object ForwardCardBinder {
         }
     }
 
+    // ---- 复用清理 ----
+    // 回收到缓存前清掉监听，避免旧回调在其它消息上误触发。
     /**
      * 隐藏界面。
      *

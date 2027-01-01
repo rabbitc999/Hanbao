@@ -25,6 +25,8 @@ object ConversationNotifier {
 
     private const val CHANNEL_ID = "chat_messages"
 
+    // ---- 单条通知入口 ----
+    // 通知 id 按角色 id 偏移，同一角色的新消息覆盖旧通知，避免通知栏堆叠。
     /** 通知单条。 */
     fun notifySingle(
         context: Context,
@@ -44,6 +46,8 @@ object ConversationNotifier {
         intent = ChatActivity.intent(context, companionId),
     )
 
+    // ---- 权限检查与通知构建 ----
+    // 无通知权限时静默返回；正文先洗成单行预览，避免画图源码进通知栏。
     /** 发送通知。 */
     private fun notify(
         context: Context,

@@ -21,6 +21,7 @@ object LegacyLocalModelCleanup {
     /** 老模型目录名，在 filesDir 下。 */
     internal const val MODELS_DIR = "models"
 
+    // ---- 清理范围与目标判定 ----
     /**
      * 挑出要删的服务行。只认协议值，按 id 精确匹配；
      * 云端服务即使名字叫本机模型也不动。
@@ -43,6 +44,7 @@ object LegacyLocalModelCleanup {
         return providers.firstOrNull { it.id !in removedIds }?.id ?: 0L
     }
 
+    // ---- 清理执行入口 ----
     /**
      * 清掉无效的本机服务和角色绑定。返回是否真的删到服务。
      *

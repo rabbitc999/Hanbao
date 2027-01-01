@@ -1,5 +1,6 @@
 package com.rabbitc.hanbao.core.data
 
+// ---- ASR 协议族 ----
 /**
  * 在线语音识别的协议族。
  *
@@ -18,6 +19,7 @@ enum class AsrProtocol {
     DASHSCOPE_AUDIO,
 }
 
+// ---- 能力声明 ----
 /**
  * 服务商附加能力目录。
  *
@@ -55,6 +57,7 @@ data class ProviderCapability(
 /** 内置服务商能力目录，按 Base URL 域名匹配对应能力声明。 */
 object ProviderCatalog {
 
+    // ---- 内置服务目录 ----
     private val entries = listOf(
         ProviderCapability(
             rechargeUrl = "https://platform.deepseek.com/top_up",
@@ -227,6 +230,7 @@ object ProviderCatalog {
         ).withName("ElevenLabs", "api.elevenlabs.io"),
     )
 
+    // ---- 匹配索引 ----
     /** 名称 / 域名 -> 能力，内部匹配用，不暴露可变 Map。 */
     private class Entry(
         val capability: ProviderCapability,
@@ -234,6 +238,7 @@ object ProviderCatalog {
         val hosts: Set<String>,
     )
 
+    // 统一转小写后建档，匹配时不必关心大小写；一个能力声明可挂多个域名别名。
     /**
      * withName。
      * @param name 名称
@@ -242,6 +247,7 @@ object ProviderCatalog {
     private fun ProviderCapability.withName(name: String, vararg hosts: String) =
         Entry(this, setOf(name.lowercase()), hosts.map { it.lowercase() }.toSet())
 
+    // ---- 对外查询 ----
     /**
      * 找不到就返回 null：自定义服务、代理中转都不显示充值按钮。
      */

@@ -1,5 +1,6 @@
 package com.rabbitc.hanbao.core.ai
 
+// ---- 错误类型 ----
 /** AI 网络层错误分类。 */
 sealed class AiException(message: String, cause: Throwable? = null) : Exception(message, cause) {
     /** 网络不可达 / DNS / 超时，可重试。 */
@@ -30,6 +31,7 @@ sealed class AiException(message: String, cause: Throwable? = null) : Exception(
     object Cancelled : AiException("已取消")
 }
 
+// ---- HTTP 错误归类 ----
 /**
  * HTTP 错误 → 用户能照着做的中文提示。
  *
@@ -56,6 +58,7 @@ fun classifyHttpError(code: Int, body: String): AiException {
     }
 }
 
+// ---- 错误体摘要 ----
 /** 从错误体里抠 `message`，抠不到就带原文；最多 200 字，别把整页 HTML 塞进气泡。 */
 private fun errorDetail(body: String): String {
     val text = body.trim()

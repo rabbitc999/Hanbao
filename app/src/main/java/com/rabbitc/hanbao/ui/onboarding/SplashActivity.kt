@@ -30,6 +30,7 @@ import kotlinx.coroutines.runBlocking
  */
 class SplashActivity : AppCompatActivity() {
 
+    // ---- 启动配色与缓存预热 ----
     /**
      * 初始化页面：设置主题、加载布局、绑定视图与监听器。
      * 主题必须在 inflate 前套用，否则 ?attr/ 颜色会定型错误。
@@ -76,6 +77,7 @@ class SplashActivity : AppCompatActivity() {
     }
 
     companion object {
+        // ---- 最短展示时长 ----
         /** 最短展示时长：加载再快也停留 5 秒。 */
         private const val MIN_DISPLAY_MS = 5_000L
     }

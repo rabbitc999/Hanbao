@@ -18,8 +18,12 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object PluginSystemCaps {
 
+    // ---- 限额与事件模型 ----
+    /** 通知标题长度上限，超长部分截断。 */
     const val MAX_TITLE_CHARS = 60
+    /** 通知 / 分享正文与剪贴板写入内容的长度上限。 */
     const val MAX_BODY_CHARS = 2_000
+    /** 日历事件描述长度上限。 */
     const val MAX_DESCRIPTION_CHARS = 1_000
     /** 单个插件每分钟最多调用系统能力几次（按能力分别计数）。 */
     const val MAX_CALLS_PER_MINUTE = 5
@@ -35,6 +39,7 @@ object PluginSystemCaps {
         val endMs: Long,
     )
 
+    // ---- 频率门控 ----
     /**
      * 频率闸门（纯 JVM 可测）：每个 `(capability, pluginId)` 独立计数。
      * @param capability 能力名（notify / clipboard / share / calendar）
@@ -56,6 +61,7 @@ object PluginSystemCaps {
         return true
     }
 
+    // ---- 请求参数解析 ----
     /** 解析 `host_notify` 的 JSON 请求；message 为空返回 null。 */
     fun parseNotify(reqJson: String): Pair<String, String>? {
         val obj = parse(reqJson) ?: return null
@@ -91,6 +97,7 @@ object PluginSystemCaps {
     /** 剪贴板写入内容清洗：只限长与去首尾空白，不做任何静默截断敏感判断。 */
     fun sanitizeClipboard(raw: String): String = raw.trim().take(MAX_BODY_CHARS)
 
+    // ---- 内部解析工具 ----
     /** 把请求字符串解析成 JSON 对象，失败返回 null。 */
     private fun parse(raw: String): JsonObject? = runCatching {
         Json.parseToJsonElement(raw).jsonObject

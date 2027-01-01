@@ -15,6 +15,7 @@ object HistoryDates {
 
     private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
+    // ---- 日期归属 ----
     /**
      * day相关处理。
      *
@@ -25,6 +26,7 @@ object HistoryDates {
     fun day(timestamp: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate =
         Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
 
+    // ---- 展示文案 ----
     /**
      * 取相关处理。
      *

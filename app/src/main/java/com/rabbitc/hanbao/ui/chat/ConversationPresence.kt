@@ -8,6 +8,7 @@ package com.rabbitc.hanbao.ui.chat
  */
 object ConversationPresence {
 
+    // 聊天页与后台 Worker 分属不同线程，volatile 保证可见性；0 表示当前无单聊在前台。
     @Volatile
     private var singleCompanionId: Long = 0L
 

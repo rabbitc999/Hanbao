@@ -10,6 +10,7 @@ import androidx.core.text.HtmlCompat
  * 避免把插件包内容变成任意 UI 注入面。
  */
 object PluginMarkdown {
+    // ---- 渲染入口 ----
     /**
      * 渲染。
      * @param raw 原始输入
@@ -17,6 +18,7 @@ object PluginMarkdown {
     fun render(raw: String): Spanned =
         HtmlCompat.fromHtml(toHtml(raw), HtmlCompat.FROM_HTML_MODE_LEGACY)
 
+    // ---- Markdown 转 HTML ----
     /**
      * 把轻量 Markdown 转成 HTML 字符串；单独抽出纯函数，便于 JVM 单测校验空行口径。
      *
@@ -70,6 +72,7 @@ object PluginMarkdown {
         }
     }
 
+    // ---- 行内展开与转义 ----
     /**
      * 内联展开。
      * @param text 文本

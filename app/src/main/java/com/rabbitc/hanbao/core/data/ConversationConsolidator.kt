@@ -15,6 +15,7 @@ import com.rabbitc.hanbao.core.data.db.ConversationEntity
  */
 object ConversationConsolidator {
 
+    // ---- 保留段选择 ----
     /**
      * 从同一角色的多段会话里挑要保留的那段。
      *
@@ -23,6 +24,7 @@ object ConversationConsolidator {
     fun keeperOf(conversations: List<ConversationEntity>): ConversationEntity? =
         conversations.maxWithOrNull(compareBy({ it.updatedAt }, { it.id }))
 
+    // ---- 事务合并 ----
     /** 把同一角色的多段会话并成一段。 */
     suspend fun merge(db: AppDatabase) {
         db.withTransaction {

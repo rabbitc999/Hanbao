@@ -27,10 +27,13 @@ data class MoodBadge(
     val label: String get() = grade.label
 
     companion object {
+        // ---- 档位阈值 ----
         /** 阈值和曲线纵轴一致：±0.2 是平的边界；张力顶住又偏负算差。 */
         const val GOOD_MIN = 0.2
         const val BAD_MAX = -0.2
 
+        // ---- 档位构造 ----
+        // 无状态按平静兜底；张力高且偏负时优先判差，避免被平均值抹平。
         /**
          * 构造实例。
          * @param state 状态

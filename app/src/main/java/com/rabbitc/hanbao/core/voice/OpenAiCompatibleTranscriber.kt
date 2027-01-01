@@ -35,15 +35,19 @@ class OpenAiCompatibleTranscriber(
 
     override val id: String = "openai-compatible-asr"
 
+    // ---- 取消控制 ----
     @Volatile
     private var currentCall: Call? = null
 
+    // currentCall 用 Volatile 保证跨线程可见；finally 中按引用相等清理，避免误清后来发起的新请求。
     /** 取消进行中的上传 / 识别。 */
     override fun cancel() {
         currentCall?.cancel()
         currentCall = null
     }
 
+    // ---- 上传与转写 ----
+    // 在 IO 线程读文件并同步执行请求；先校验体积与密钥再发请求，取消与网络、解析异常统一包成 TranscribeException 交给上层提示。
     /** 上传 16 位 PCM WAV 并返回转写正文。 */
     override suspend fun transcribe(wav: File): OnlineTranscriber.Result =
         withContext(Dispatchers.IO) {

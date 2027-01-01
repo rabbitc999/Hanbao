@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
+// ---- PCM 数据模型与 WAV 头解析 ----
 /** 从 WAV 里解析出的裸 PCM16 数据。 */
 data class WavPcm(
     val sampleRate: Int,
@@ -86,14 +87,17 @@ object WavPcmDecoder {
 /** 用 AudioTrack 直接播 PCM16，播完或 stop 时恰好回调一次 onDone。 */
 class PcmWavPlayer {
 
+    // ---- 播放状态 ----
     private val scope = MainScope()
     private val doneOnce = AtomicBoolean(false)
     private var track: AudioTrack? = null
     private var playing = false
     private var pendingDone: (() -> Unit)? = null
 
+    /** 当前是否处于播放中；停止或播放结束后为 false。 */
     val isPlaying: Boolean get() = playing
 
+    // ---- 播放入口 ----
     /**
      * 播放 WAV 文件里的 PCM；文件不是可直播的 PCM16 时返回 false，由调用方回退 MediaPlayer。
      * @param file 缓存的 WAV 文件
@@ -166,6 +170,7 @@ class PcmWavPlayer {
         return true
     }
 
+    // ---- 停止与销毁 ----
     /** 立即停止并释放；onDone 恰好回调一次。 */
     fun stop() {
         playing = false
@@ -179,6 +184,7 @@ class PcmWavPlayer {
         scope.cancel()
     }
 
+    // ---- 回调与资源释放 ----
     /** 保证播放结束回调恰好触发一次。 */
     private fun complete() {
         val cb = pendingDone
