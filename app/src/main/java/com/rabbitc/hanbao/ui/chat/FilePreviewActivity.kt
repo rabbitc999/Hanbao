@@ -19,11 +19,8 @@ import com.rabbitc.hanbao.core.files.LatexInlineNormalizer
 import com.rabbitc.hanbao.core.files.PdfRasterizer
 import com.rabbitc.hanbao.core.theme.ThemeStyle
 import com.rabbitc.hanbao.databinding.ActivityFilePreviewBinding
+import com.rabbitc.hanbao.ui.MarkdownRenderer
 import com.rabbitc.hanbao.ui.MetroInsets
-import io.noties.markwon.Markwon
-import io.noties.markwon.ext.latex.JLatexMathPlugin
-import io.noties.markwon.ext.tables.TablePlugin
-import io.noties.markwon.inlineparser.MarkwonInlineParserPlugin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,22 +48,6 @@ class FilePreviewActivity : AppCompatActivity() {
     private val pageBitmaps = mutableListOf<Bitmap>()
     /** 当前显示的 PDF 页下标（0 起）。翻页只换 ImageView 的位图，不重新渲染。 */
     private var currentPage = 0
-
-    /**
-     * Markdown 渲染器：表格 + LaTeX 块/行内公式都交给 Markwon，自己不写解析。
-     * LaTeX 需要 inline-parser 插件才能识别 `$...$`；公式文字大小跟随正文 13sp。
-     * 只在真正预览 md 时才 build，普通文本 / PDF 不付这个初始化成本。
-     */
-    private val markwon: Markwon by lazy {
-        val textSize = 13f * resources.displayMetrics.scaledDensity
-        Markwon.builder(this)
-            .usePlugin(TablePlugin.create(this))
-            .usePlugin(MarkwonInlineParserPlugin.create())
-            .usePlugin(JLatexMathPlugin.create(textSize) { builder ->
-                builder.inlinesEnabled(true)   // 识别 $...$，块级 $$...$$ 默认开
-            })
-            .build()
-    }
 
     private var pendingSaveAs: String? = null
     private val saver: ActivityResultLauncher<String> =
@@ -191,16 +172,14 @@ class FilePreviewActivity : AppCompatActivity() {
 
     // ---- Markdown 判定与纯文本显示 ----
     /**
-     * md：交给 Markwon 渲染成带样式的富文本（标题/列表/表格/代码/LaTeX 公式）。
-     * 先做行内公式归一化——Markwon 只认 `$$...$$`，通用文档的 `$...$` 要先补成双美元。
+     * md：交给统一 [MarkdownRenderer] 渲染成带样式的富文本（标题/列表/表格/代码/链接/LaTeX 公式）。
+     * 公式归一化、链接解析与渲染实例缓存都在渲染器里，这一页不再自己配一套 Markwon。
      */
     private fun showMarkdown(raw: String) {
         binding.scrollBox.isVisible = true
         binding.pdfBox.isVisible = false
         binding.textBox.isVisible = true
-        val normalized = LatexInlineNormalizer.normalize(raw)
-        runCatching { markwon.setMarkdown(binding.textContent, normalized) }
-            .onFailure { binding.textContent.text = raw }   // 渲染异常时至少显示原文，不白屏
+        MarkdownRenderer.render(binding.textContent, raw)
     }
 
     /**

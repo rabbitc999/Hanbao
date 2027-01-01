@@ -13,8 +13,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import com.google.android.material.imageview.ShapeableImageView
@@ -236,11 +238,16 @@ object ImageMessages {
 
 // ---- 全屏原图预览 ----
 /**
- * 全屏看原图：黑底、等比完整显示，点任意位置关闭。
+ * 全屏看原图：黑底、等比完整显示，双指缩放 / 单指拖动 / 双击放大，单击关闭。
  *
+ * 缩放直接复用 PDF 预览那套 [ZoomableImageView]，不另写手势；单击关闭走它的
+ * [ZoomableImageView.onSingleTap]，等过双击间隔确认不是双击才触发，双击放大不会误关。
  * 用 Dialog 而不是新建 Activity，是为了不打断聊天页的状态（输入框草稿、滚动位置）。
  */
 object ImagePreviewDialog {
+
+    /** 操作提示停留时长（毫秒），之后淡出，不一直挡着原图。 */
+    private const val HINT_MS = 3500L
 
     /**
      * 显示界面或提示。
@@ -250,13 +257,39 @@ object ImagePreviewDialog {
      */
     fun show(context: Context, path: String) {
         val dialog = Dialog(context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-        val image = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
+        val image = ZoomableImageView(context).apply {
             setBackgroundColor(Color.BLACK)
             ImageMessages.load(path, 1440)?.let { setImageBitmap(it) }
         }
+        val hint = TextView(context).apply {
+            text = "双指缩放 · 单指拖动 · 双击放大 · 单击关闭"
+            textSize = 11f
+            setTextColor(Color.WHITE)
+            setBackgroundResource(R.drawable.bg_overlay_pill)
+            val padH = ImageMessages.dp(context, 12)
+            val padV = ImageMessages.dp(context, 4)
+            setPadding(padH, padV, padH, padV)
+        }
+        val root = FrameLayout(context).apply {
+            setBackgroundColor(Color.BLACK)
+            addView(
+                image,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            addView(
+                hint,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+                ).apply { bottomMargin = ImageMessages.dp(context, 56) },
+            )
+        }
         dialog.setContentView(
-            image,
+            root,
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
         dialog.window?.let { window: Window ->
@@ -264,7 +297,13 @@ object ImagePreviewDialog {
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             window.setGravity(Gravity.CENTER)
         }
-        image.setOnClickListener { dialog.dismiss() }
+        image.onSingleTap = { dialog.dismiss() }
+        // 提示几秒后淡出；弹窗先关掉时一并撤掉这个回调
+        val hideHint = Runnable {
+            hint.animate().alpha(0f).setDuration(300).withEndAction { hint.visibility = View.GONE }.start()
+        }
+        hint.postDelayed(hideHint, HINT_MS)
+        dialog.setOnDismissListener { hint.removeCallbacks(hideHint) }
         dialog.show()
     }
 }

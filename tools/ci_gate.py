@@ -12,7 +12,7 @@
 5. Lua 引擎 JNI 冒烟：Windows 上编 host 库并跑 `android-lua/host-test/run.sh`（61 项）。
 6. 插件测试：内置插件冒烟 + 五子棋 / 纪念日。
 7. 插件 release 编译：用 `luac54` 编译全部内置插件入口，校验 0x54 版本字节。
-8. App 单测与 ABI 校验：`./gradlew :app:testDebugUnitTest`（864 项，与 JUnit XML 实际条数核对），
+8. App 单测与 ABI 校验：`./gradlew :app:testDebugUnitTest`（860 项，与 JUnit XML 实际条数核对），
    再验证默认 APK 只含 arm64-v8a，并用 `-PincludeX86=true` 验证 x86_64 仍能打包。
 
 用法：
@@ -46,7 +46,7 @@ JAVA_EXE = "java.exe" if IS_WIN else "java"
 GRADLE = ROOT / ("gradlew.bat" if IS_WIN else "gradlew")
 
 # 文档与门禁共用的 App 单测项数；跑完单测后还会与 JUnit XML 实际条数核对。
-APP_TEST_COUNT = 864
+APP_TEST_COUNT = 860
 
 # 真实密钥最小长度门槛：占位符（sk-test / sk-mock / sk-xxx 等）远短于它。
 KEY_RE = re.compile(r"sk-[A-Za-z0-9_-]{20,}")

@@ -12,17 +12,18 @@ import androidx.appcompat.widget.AppCompatImageView
 import kotlin.math.min
 
 /**
- * 可双指缩放 / 单指拖动 / 双击放大的 ImageView，用于 PDF 页面预览。
+ * 可双指缩放 / 单指拖动 / 双击放大的 ImageView，用于 PDF 页面预览与聊天图片全屏预览。
  *
  * 为什么不用现成的 WebView 缩放：`HtmlPreview.showFullScreen` 靠 WebView 内置缩放，
- * 那是给 SVG/HTML 用的；这里要缩放的是 `PdfRenderer` 直接出来的 Bitmap。
+ * 那是给 SVG/HTML 用的；这里要缩放的是 `PdfRenderer` 直接出来的 Bitmap 与聊天图片。
  * 头像那套 `AvatarCropView` 绑定了方形裁剪框，也不适用。这里用 Android 标准的
  * [ScaleGestureDetector] + [Matrix]，逻辑自包含，不引第三方库。
  *
  * 约定：
- * - 初始（1x）是整页 fitCenter，换页时 [resetZoom] 回到这个状态；
- * - 缩放区间 [1x, [MAX_USER_SCALE]x]，拖到边界会钳住，不会把页面拖出舞台露出黑边；
- * - 缩放焦点跟随手指，双指一松不会跳回中心。
+ * - 初始（1x）是整图 fitCenter，换图时 [resetZoom] 回到这个状态；
+ * - 缩放区间 [1x, [MAX_USER_SCALE]x]，拖到边界会钳住，不会把图片拖出舞台露出黑边；
+ * - 缩放焦点跟随手指，双指一松不会跳回中心；
+ * - 需要单击关闭的调用方设 [onSingleTap]，等过双击间隔确认不是双击才回调，双击放大不误触。
  */
 class ZoomableImageView @JvmOverloads constructor(
     context: Context,
@@ -39,6 +40,9 @@ class ZoomableImageView @JvmOverloads constructor(
 
     private val scaleDetector = ScaleGestureDetector(context, ScaleListener())
     private val tapDetector = GestureDetector(context, TapListener())
+
+    /** 单击（确认不是双击）时回调；没设就什么也不做，PDF 翻页预览不设。 */
+    var onSingleTap: (() -> Unit)? = null
 
     init {
         scaleType = ScaleType.MATRIX
@@ -183,6 +187,9 @@ class ZoomableImageView @JvmOverloads constructor(
      * TapListener 类。
      */
     private inner class TapListener : GestureDetector.SimpleOnGestureListener() {
+        /** 按下即接管，后续单击确认与双击才都会被派发。 */
+        override fun onDown(e: MotionEvent): Boolean = true
+
         /**
          * onDoubleTap相关处理。
          *
@@ -190,12 +197,23 @@ class ZoomableImageView @JvmOverloads constructor(
          * @return Boolean 类型结果
          */
         override fun onDoubleTap(e: MotionEvent): Boolean {
-            // 双击在整页与2.5x 放大之间切换，以点击点为锚点
+            // 双击在整图与 2.5x 放大之间切换，以点击点为锚点
             val cur = totalScale()
             val target = if (cur > baseScale * 1.4f) baseScale else baseScale * 2.5f
             matrix.postScale(target / cur, target / cur, e.x, e.y)
             clamp()
             return true
+        }
+
+        /**
+         * 单击确认：等过双击间隔才回调，双击放大不会顺带触发。
+         *
+         * @param e 触摸事件
+         * @return 设置了单击回调时返回 true
+         */
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            onSingleTap?.invoke()
+            return onSingleTap != null
         }
     }
 

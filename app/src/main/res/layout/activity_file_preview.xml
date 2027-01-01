@@ -70,6 +70,7 @@
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
                     android:textColor="@color/qq_text"
+                    android:textColorLink="?attr/mcAccent"
                     android:textIsSelectable="true"
                     android:textSize="13sp" />
             </LinearLayout>

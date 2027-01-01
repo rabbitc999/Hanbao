@@ -39,7 +39,8 @@
             <TextView
                 android:id="@+id/detailReadme"
                 style="@style/QqBody"
-                android:layout_width="match_parent" />
+                android:layout_width="match_parent"
+                android:textColorLink="?attr/mcAccent" />
         </LinearLayout>
 
         <LinearLayout style="@style/QqCard"

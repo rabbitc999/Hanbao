@@ -10,9 +10,9 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.rabbitc.hanbao.CompanionApp
 import com.rabbitc.hanbao.R
-import com.rabbitc.hanbao.core.plugin.PluginMarkdown
 import com.rabbitc.hanbao.core.theme.ThemeStyle
 import com.rabbitc.hanbao.databinding.ActivityPluginDetailBinding
+import com.rabbitc.hanbao.ui.MarkdownRenderer
 import com.rabbitc.hanbao.ui.MetroInsets
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -91,7 +91,7 @@ class PluginDetailActivity : AppCompatActivity() {
             }
             val readme = manager.readmeOf(pluginId)
             binding.readmeCard.isVisible = readme.isNotBlank()
-            if (readme.isNotBlank()) binding.detailReadme.text = PluginMarkdown.render(readme)
+            if (readme.isNotBlank()) MarkdownRenderer.render(binding.detailReadme, readme)
             binding.detailPermissions.text = if (manifest.permissions.isEmpty()) {
                 "无（只读自身包内文件）"
             } else {
