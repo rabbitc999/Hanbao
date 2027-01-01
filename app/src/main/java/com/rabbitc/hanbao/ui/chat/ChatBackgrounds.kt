@@ -13,35 +13,36 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * 聊天背景（AGENTS.md §7.10）：5 档预设 + 1 张自定义图。
+ * 聊天背景（AGENTS.md §7.10）：浅灰背景、跟随主题、从相册选一张，共 3 种。
  *
- * 全局一个键，换一次所有会话都生效。
+ * 全局一个键，换一次所有会话都生效。跟随主题不是固定色值：`bg_chat_theme` 用
+ * `?attr/mcAccentSoft` 渐变到 `?attr/mcPageBg`，换主题配色后自动跟着变。
  *
  * 入口在系统设置主页聊天背景（见 SettingsActivity）、会话内的聊天设置页，
  * 以及配色样式页（ThemeStyleActivity，可直接在这页选）。
  */
 object ChatBackgrounds {
 
-    // ---- 预设与标签 ----
-    /** 自定义图在选项列表里的下标，紧跟在 5 个预设之后。 */
-    const val CUSTOM_INDEX = 5
+    // ---- 选项表与下标 ----
+    /** 浅灰背景：固定中性浅灰，不跟主题。 */
+    const val SHALLOW_INDEX = 0
 
-    /** 预设背景，下标就是存进 `app_settings` 的值。 */
+    /** 跟随主题：按当前主题色渐变到页面底色。 */
+    const val FOLLOW_THEME_INDEX = 1
+
+    /** 从相册选一张：自定义图。 */
+    const val CUSTOM_INDEX = 2
+
+    /** 预设背景（浅灰 + 跟随主题），下标与 [LABELS] 前两项一致；自定义图不在表内。 */
     private val PRESETS = intArrayOf(
         R.color.qq_page_bg,
-        R.drawable.bg_chat_1,
-        R.drawable.bg_chat_2,
-        R.drawable.bg_chat_3,
-        R.drawable.bg_chat_4,
+        R.drawable.bg_chat_theme,
     )
 
-    /** 选项名，顺序和 [PRESETS] 一一对应，最后一个留给相册。 */
+    /** 选项名，顺序和界面列表下标一一对应，最后一项留给相册。 */
     private val LABELS = arrayOf(
         "浅灰背景",
-        "蓝色渐变",
-        "粉色渐变",
-        "绿色渐变",
-        "紫色渐变",
+        "跟随主题",
         "从相册选一张…",
     )
 
@@ -66,36 +67,62 @@ object ChatBackgrounds {
     fun resourceAt(index: Int): Int = PRESETS.getOrElse(index) { PRESETS[0] }
 
     // ---- 启动页配色映射 ----
-    @StyleRes
     /**
-     * 启动页装饰配色：跟聊天背景走，不跟主题配色走。
+     * 启动页装饰配色：聊天背景选跟随主题时直接用当前主题配色的 overlay；
+     * 浅灰与相册自定义图按约定回落蓝色渐变（[R.style.ThemeOverlay_Companion_Sky]），
+     * 异常值同样回落，不让启动页无样式。
      *
-     * 用户在配色样式页能分别选主题配色和聊天背景，这两件事互不影响：
-     * 选了樱粉主题但聊天背景还是浅灰 / 自定义图时，启动页按约定回落蓝色渐变，
-     * 所以粉色主题 + 蓝色启动页不是串色。只有聊天背景选了粉 / 绿 / 紫渐变，
-     * 启动页才换成对应色。映射在这里集中，SplashActivity 只管套 overlay。
+     * @param index 聊天背景下标
+     * @param themeOverlay 当前主题配色的 overlay（`ThemeStyle.Palette.overlay`）
      */
-    fun splashOverlay(index: Int): Int = when (index) {
-        2 -> R.style.ThemeOverlay_Companion_Sakura
-        3 -> R.style.ThemeOverlay_Companion_Mint
-        4 -> R.style.ThemeOverlay_Companion_Taro
-        // 浅灰(0)、蓝色渐变(1)、自定义(5) 和异常值都回落蓝色渐变。
-        else -> R.style.ThemeOverlay_Companion_Sky
-    }
+    @StyleRes
+    fun splashOverlay(index: Int, themeOverlay: Int): Int =
+        if (index == FOLLOW_THEME_INDEX) themeOverlay else R.style.ThemeOverlay_Companion_Sky
 
-    // ---- 设置读取与背景应用 ----
+    // ---- 设置读取与旧值归并 ----
     /** 全局唯一的背景键；`backgroundKey` 在 SQLite 里就是主键。 */
     const val KEY = "chat_bg"
 
-    /** 读取背景下标：读不到或脏值一律默认 0。 */
+    /** 落库值：沿用旧版的 0 浅灰与 5 自定义图，新写入不再产生 2..4。 */
+    private const val STORED_SHALLOW = "0"
+    private const val STORED_FOLLOW_THEME = "1"
+    private const val STORED_CUSTOM = "5"
+
+    /**
+     * 背景下标转落库值。
+     * 自定义图继续写旧值 5，避免和旧版 2..4（四套旧渐变）撞车，老数据才能区分开。
+     *
+     * @param index 界面下标 [SHALLOW_INDEX] / [FOLLOW_THEME_INDEX] / [CUSTOM_INDEX]
+     * @return 写进 `app_settings` 的字符串
+     */
+    fun storageValue(index: Int): String = when (index) {
+        FOLLOW_THEME_INDEX -> STORED_FOLLOW_THEME
+        CUSTOM_INDEX -> STORED_CUSTOM
+        else -> STORED_SHALLOW
+    }
+
+    /**
+     * 读取背景下标，兼容旧版数字值并归并：
+     * 旧版 0 浅灰保留，旧版 1..4 四套固定渐变归并为跟随主题，旧版 5 与新版自定义都落到 2；
+     * 读不到、脏值或越界一律默认 0（浅灰）。
+     *
+     * @param get 按 key 读设置值
+     */
     suspend fun readIndex(get: suspend (String) -> String?): Int =
-        get(KEY)?.toIntOrNull() ?: 0
+        when (get(KEY)?.toIntOrNull() ?: 0) {
+            SHALLOW_INDEX -> SHALLOW_INDEX
+            in FOLLOW_THEME_INDEX..4 -> FOLLOW_THEME_INDEX
+            5 -> CUSTOM_INDEX
+            else -> SHALLOW_INDEX
+        }
 
     /**
      * 把背景刷到某个 View 上。
      *
      * 自定义图读不出来（用户清过数据、文件损坏）时静默回落默认背景——
      * 背景是装饰，失败了不该弹错误挡住聊天。
+     * 跟随主题的 drawable 里是主题属性，setBackgroundResource 会按 View 当前主题解析，
+     * 换配色后重新调用本方法就会变色。
      */
     fun applyTo(context: Context, view: View, index: Int) {
         if (index == CUSTOM_INDEX) {

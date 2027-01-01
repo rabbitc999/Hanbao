@@ -150,7 +150,7 @@ class ThemeStyleActivity : AppCompatActivity() {
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
                 db.appSettingsDao().put(
-                    AppSettingsEntity(ChatBackgrounds.KEY, index.toString()),
+                    AppSettingsEntity(ChatBackgrounds.KEY, ChatBackgrounds.storageValue(index)),
                 )
             }
             currentBg = index

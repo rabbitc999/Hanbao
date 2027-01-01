@@ -9,6 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import com.rabbitc.hanbao.R
 import com.rabbitc.hanbao.core.data.RecentMessageCache
 import com.rabbitc.hanbao.core.data.db.AppDatabase
+import com.rabbitc.hanbao.core.theme.ThemeStyle
 import com.rabbitc.hanbao.ui.chat.ChatBackgrounds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -21,8 +22,8 @@ import kotlinx.coroutines.runBlocking
 /**
  * 启动页：聊天背景色光晕 + 手机聊天页面（矢量手机框 + 超分兔子 PNG）+ 手写体应用名（矢量字形，无字体文件依赖）。
  *
- * 配色口径：跟聊天背景走，不跟主题配色走。樱花主题配浅灰 / 自定义聊天背景时
- * 显示蓝色渐变是约定，不是串色；只有聊天背景选了粉 / 绿 / 紫渐变才换对应色。
+ * 配色口径：聊天背景选跟随主题时跟当前主题配色走；选浅灰或相册自定义图时按约定
+ * 回落蓝色渐变，所以樱花主题配浅灰背景显示蓝色启动页不是串色。
  *
  * 停留时间 = max(最短展示 500 毫秒, 缓存预热完成)。预加载在后台跑，不阻塞 UI：
  * 把每个会话最近 [RecentMessageCache.PRELOAD_LIMIT] 条消息读进内存，供聊天页 / 查找页首帧加速。
@@ -39,14 +40,13 @@ class SplashActivity : AppCompatActivity() {
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         // 必须在 super.onCreate() 前定色：布局里的 ?attr/mcBubble、?attr/mcAccentSoft
-        // 一旦 inflate 就固化，事后再 applyStyle 这一帧不会变色。这里只读聊天背景设置，
-        // 不读 ThemeStyle.current()——主题配色和启动页配色是两套独立设置。
+        // 一旦 inflate 就固化，事后再 applyStyle 这一帧不会变色。聊天背景选跟随主题时
+        // 取 ThemeStyle 当前配色的 overlay，浅灰与自定义图仍回落蓝色渐变。
         @StyleRes val overlay = runBlocking(Dispatchers.IO) {
             runCatching {
                 val db = AppDatabase.get(applicationContext)
-                ChatBackgrounds.splashOverlay(
-                    ChatBackgrounds.readIndex { key -> db.appSettingsDao().get(key)?.value },
-                )
+                val bgIndex = ChatBackgrounds.readIndex { key -> db.appSettingsDao().get(key)?.value }
+                ChatBackgrounds.splashOverlay(bgIndex, ThemeStyle.current(applicationContext).overlay)
             }.getOrDefault(R.style.ThemeOverlay_Companion_Sky)
         }
         theme.applyStyle(overlay, true)

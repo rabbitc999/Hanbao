@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 跟随主题的聊天背景：主题浮层浅色渐变到页面底色，换配色自动变色，不写死色值。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:endColor="?attr/mcPageBg"
+        android:startColor="?attr/mcAccentSoft" />
+</shape>
