@@ -194,35 +194,38 @@ try {
         $gradlew = Join-Path $root 'gradlew.bat'
         $apkSrc = Join-Path $root 'app\build\outputs\apk\release\app-release.apk'
 
-        function Copy-Apk([string] $label, [string] $name, [string[]] $gradleArgs = @()) {
+        function Copy-Apk([string] $label, [string] $name, [string] $scope, [string[]] $gradleArgs = @()) {
             Write-Host "-- 构建 $label --"
             & $gradlew :app:assembleRelease --console=plain @gradleArgs
             if ($LASTEXITCODE -ne 0) { throw "Gradle 构建失败（退出码 $LASTEXITCODE）" }
             if (-not (Test-Path -LiteralPath $apkSrc)) { throw "未找到 APK：$apkSrc" }
             $dest = Join-Path $dist $name
             Copy-Item -LiteralPath $apkSrc -Destination $dest -Force
+            # 校验包内插件资产确为完整 release 形态，杜绝半截目录混进分发包
+            & $py tools/check_apk_plugins.py $dest $scope
+            if ($LASTEXITCODE -ne 0) { throw "APK 插件资产校验失败：$dest" }
             Write-Host "已产出：$dest"
         }
 
         if ($buildPartial) {
             & $py tools/build_plugins.py release
             if ($LASTEXITCODE -ne 0) { throw "插件构建失败（退出码 $LASTEXITCODE）" }
-            Copy-Apk '精简包' "Hanbao-$version.apk"
+            Copy-Apk '精简包' "Hanbao-$version.apk" '--slim'
         }
         if ($buildAll) {
             & $py tools/build_plugins.py release --all-plugin
             if ($LASTEXITCODE -ne 0) { throw "插件构建失败（退出码 $LASTEXITCODE）" }
-            Copy-Apk '全插件包' "Hanbao-$version-all-plugin.apk"
+            Copy-Apk '全插件包' "Hanbao-$version-all-plugin.apk" '--all-plugin'
         }
         if ($buildNoLlm) {
             & $py tools/build_plugins.py release --all-plugin
             if ($LASTEXITCODE -ne 0) { throw "插件构建失败（退出码 $LASTEXITCODE）" }
-            Copy-Apk '全插件包（无本机大模型）' "Hanbao-$version-all-plugin-no-llm.apk" @('-PexcludeLlm=true')
+            Copy-Apk '全插件包（无本机大模型）' "Hanbao-$version-all-plugin-no-llm.apk" '--all-plugin' @('-PexcludeLlm=true')
         }
         if ($buildNoOnnx) {
             & $py tools/build_plugins.py release --all-plugin
             if ($LASTEXITCODE -ne 0) { throw "插件构建失败（退出码 $LASTEXITCODE）" }
-            Copy-Apk '全插件包（无 onnx 与 LLM）' "Hanbao-$version-all-plugin-no-onnx.apk" @('-PexcludeOnnx=true')
+            Copy-Apk '全插件包（无 onnx 与 LLM）' "Hanbao-$version-all-plugin-no-onnx.apk" '--all-plugin' @('-PexcludeOnnx=true')
         }
     } else {
         Write-Host '== 2/4 跳过 Android APK（-SkipAndroid）=='

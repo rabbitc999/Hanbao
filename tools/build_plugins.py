@@ -52,6 +52,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "plugins"
 DST = ROOT / "app" / "src" / "main" / "assets" / "plugins"
+# 构建暂存与切换备份都在 .tmp-build 下，与 DST 同盘，便于原子改名。
+STAGE = ROOT / ".tmp-build" / "plugins-stage"
+BACKUP = ROOT / ".tmp-build" / "plugins-prev"
 
 # luac 候选路径：优先 android-lua/ 的 Lua 5.4 编译器，其次环境变量/PATH。
 # 与 JNI 引擎共用 mlua crate，字节码版本字节必然是 0x54。
@@ -184,11 +187,58 @@ def ensure_source(all_plugin: bool) -> tuple[list[Path], list[str]]:
     return selected, skipped
 
 
+def remove_path(path: Path) -> None:
+    """删除目录或文件；Windows 上偶发文件占用时重试几次，避免半清理状态。"""
+    if not path.exists():
+        return
+    for attempt in range(4):
+        try:
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+            return
+        except OSError:
+            if attempt == 3:
+                raise
+            import time
+
+            time.sleep(0.2 * (attempt + 1))
+
+
+def clean_dir(path: Path) -> None:
+    """清空并重建指定构建目录，避免残留旧插件文件。"""
+    remove_path(path)
+    path.mkdir(parents=True, exist_ok=True)
+
+
 def clean_dest() -> None:
     """清空并重建 assets 插件目标目录，避免残留旧插件文件。"""
-    if DST.exists():
-        shutil.rmtree(DST)
-    DST.mkdir(parents=True, exist_ok=True)
+    clean_dir(DST)
+
+
+def publish_stage() -> None:
+    """把已构建完成的暂存目录原子切换为 assets/plugins。
+
+    外部进程（Gradle 资产合并、IDE 同步）随时可能扫描 assets/plugins；
+    若直接在目标目录里边删边写，会读到只含首个插件的半截目录和未编译的
+    debug 源码。这里先在 STAGE 里把全部插件构建完，再按旧目录改名、
+    新目录改名、删旧目录的顺序切换，任一步失败即回滚，保证读取者只看到完整状态。
+    """
+    DST.parent.mkdir(parents=True, exist_ok=True)
+    STAGE.parent.mkdir(parents=True, exist_ok=True)
+    remove_path(BACKUP)
+    moved_old = False
+    try:
+        if DST.exists():
+            DST.rename(BACKUP)
+            moved_old = True
+        STAGE.rename(DST)
+    except OSError:
+        if moved_old and not DST.exists() and BACKUP.exists():
+            BACKUP.rename(DST)
+        raise
+    remove_path(BACKUP)
 
 
 def read_manifest(path: Path) -> dict:
@@ -432,14 +482,14 @@ def build(mode: str, luac_explicit: str | None, all_plugin: bool = False) -> Non
             )
         print(f"[build_plugins] luac = {luac}")
 
-    clean_dest()
+    clean_dir(STAGE)
     tsc = find_tsc()
     staging = ROOT / ".tmp-build" / "plugins-luac"
     if staging.exists():
         shutil.rmtree(staging)
     compiled = 0
     for src in plugins:
-        dst = DST / src.name
+        dst = STAGE / src.name
         shutil.copytree(src, dst)
         bundle_webview(src, dst, tsc)
         manifest_path = find_manifest(dst)
@@ -469,6 +519,7 @@ def build(mode: str, luac_explicit: str | None, all_plugin: bool = False) -> Non
 
     if staging.exists():
         shutil.rmtree(staging)
+    publish_stage()
     total = len(plugins)
     scope = "全插件包" if all_plugin else "精简包"
     print(

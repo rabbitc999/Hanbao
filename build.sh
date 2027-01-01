@@ -228,30 +228,33 @@ if [ "$skip_android" -eq 0 ]; then
     build_apk() {
         label=$1
         out_name=$2
-        shift 2
+        scope=$3
+        shift 3
         echo "-- 构建 $label --"
         # 额外参数透传给 Gradle（裁剪包用 -PexcludeLlm=true / -PexcludeOnnx=true）
         "$gradle" :app:assembleRelease --console=plain "$@"
         [ -f "$apk_src" ] || { echo "未找到 APK：$apk_src" >&2; exit 1; }
         cp "$apk_src" "$dist/$out_name"
+        # 校验包内插件资产确为完整 release 形态，杜绝半截目录混进分发包
+        "$py" tools/check_apk_plugins.py "$dist/$out_name" "$scope"
         echo "已产出：$dist/$out_name"
     }
 
     if [ "$build_partial" -eq 1 ]; then
         "$py" tools/build_plugins.py release
-        build_apk "精简包" "Hanbao-$version.apk"
+        build_apk "精简包" "Hanbao-$version.apk" --slim
     fi
     if [ "$build_all" -eq 1 ]; then
         "$py" tools/build_plugins.py release --all-plugin
-        build_apk "全插件包" "Hanbao-$version-all-plugin.apk"
+        build_apk "全插件包" "Hanbao-$version-all-plugin.apk" --all-plugin
     fi
     if [ "$build_no_llm" -eq 1 ]; then
         "$py" tools/build_plugins.py release --all-plugin
-        build_apk "全插件包（无本机大模型）" "Hanbao-$version-all-plugin-no-llm.apk" -PexcludeLlm=true
+        build_apk "全插件包（无本机大模型）" "Hanbao-$version-all-plugin-no-llm.apk" --all-plugin -PexcludeLlm=true
     fi
     if [ "$build_no_onnx" -eq 1 ]; then
         "$py" tools/build_plugins.py release --all-plugin
-        build_apk "全插件包（无 onnx 与 LLM）" "Hanbao-$version-all-plugin-no-onnx.apk" -PexcludeOnnx=true
+        build_apk "全插件包（无 onnx 与 LLM）" "Hanbao-$version-all-plugin-no-onnx.apk" --all-plugin -PexcludeOnnx=true
     fi
 else
     echo "== 2/4 跳过 Android APK（--skip-android）=="
