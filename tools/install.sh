@@ -4,7 +4,7 @@
 # 用法：
 #   tools/install.sh                     # 默认 debug 全插件版：完整构建 → 安装 → 拉起
 #   tools/install.sh --release           # release：插件编成字节码，完整构建 → 安装
-#   tools/install.sh --no-all-plugin     # 只带默认插件（不含可选插件）
+#   tools/install.sh --no-all-plugin     # 兼容旧命令，当前内置插件全量打包，与默认一致
 #   tools/install.sh --x86               # 额外打进 x86_64 so（装 x86 模拟器时才需要）
 #   tools/install.sh --release --build-only  # 只构建 release APK，不碰手机
 #   tools/install.sh -s 998f7aff         # 指定设备（同时连着模拟器和真机时必须指定）
@@ -45,7 +45,6 @@ DO_PREBUILD=1
 DO_LAUNCH=1
 DO_LOG=0
 BUILD_ONLY=0
-ALL_PLUGIN=1
 INCLUDE_X86=0
 
 usage() {
@@ -62,8 +61,8 @@ while [ $# -gt 0 ]; do
         --no-build)     DO_BUILD=0; shift ;;
         --no-launch)    DO_LAUNCH=0; shift ;;
         --log)          DO_LOG=1; shift ;;
-        --all-plugin)   ALL_PLUGIN=1; shift ;;
-        --no-all-plugin|--default-plugin|--partial) ALL_PLUGIN=0; shift ;;
+        # 兼容旧命令：主仓内置插件全量打包，这些开关不再改变插件集合。
+        --all-plugin|--no-all-plugin|--default-plugin|--partial) shift ;;
         --x86)          INCLUDE_X86=1; shift ;;
         -h|--help)      usage; exit 0 ;;
         *)              echo "未知参数：$1" >&2; usage; exit 2 ;;
@@ -134,12 +133,8 @@ if [ "$DO_BUILD" -eq 1 ]; then
         if command -v cygpath >/dev/null 2>&1; then
             BUILD_PLUGINS="$(cygpath -m "$BUILD_PLUGINS")"
         fi
-        say "生成插件资源（$BUILD_TYPE$([ "$ALL_PLUGIN" -eq 1 ] && printf '，全插件')）…"
-        if [ "$ALL_PLUGIN" -eq 1 ]; then
-            python "$BUILD_PLUGINS" "$BUILD_TYPE" --all-plugin || die "插件资源生成失败"
-        else
-            python "$BUILD_PLUGINS" "$BUILD_TYPE" || die "插件资源生成失败"
-        fi
+        say "生成插件资源（$BUILD_TYPE，全部内置插件）…"
+        python "$BUILD_PLUGINS" "$BUILD_TYPE" || die "插件资源生成失败"
     else
         warn "跳过 Rust .so 与插件资源（--no-prebuild）"
     fi

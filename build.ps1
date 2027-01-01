@@ -7,7 +7,8 @@
     最后把本次产出的 APK、整包 zip 与 SHA256SUMS.txt 汇总到 dist/。
 
     默认三种带后缀 APK 全打：完整包、无本机大模型包、无 onnx 包（无后缀主包仅 -Partial）；
-    主仓内置插件全量打包（含 language-boost），不再区分精简包与全插件包，后缀只区分原生库配置；
+    主仓内置插件全量打包（含 language-boost），不再区分精简包与全插件包；
+    无后缀主包与 -all-plugin 包名是历史兼容并行名，内容一致，建议只发无后缀主包，其余后缀只区分原生库裁剪；
     其它插件按 build-config.toml 的 [[build.plugin_repos]] 附加仓库链接在构建期注入；
     CLI 在独立仓库 HanbaoCli，不在本仓库构建；
     语音识别优先本地 SenseVoice（模型按需下载），不在 APK 内打包本地权重。
@@ -19,7 +20,7 @@
     cargo 不加 --offline。
 
 .PARAMETER AllPlugin
-    只打完整包。
+    兼容旧命令，等价于默认（默认即全量内置插件，不再单独选择完整包）。
 
 .PARAMETER Partial
     只打无后缀主包。
@@ -32,7 +33,7 @@
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File build.ps1
-    powershell -ExecutionPolicy Bypass -File build.ps1 -AllPlugin
+    powershell -ExecutionPolicy Bypass -File build.ps1 -Partial
     powershell -ExecutionPolicy Bypass -File build.ps1 -NoLlm
     powershell -ExecutionPolicy Bypass -File build.ps1 -NoOnnx
     powershell -ExecutionPolicy Bypass -File build.ps1 -Gate
@@ -120,15 +121,19 @@ $version = $versionMatch.Groups[1].Value
 $os = 'win64'
 $arch = if ($env:PROCESSOR_ARCHITECTURE -match 'ARM64') { 'arm64' } else { 'amd64' }
 
+if ($AllPlugin) {
+    Write-Warning '提示：-AllPlugin / --all-plugin 已废弃，与默认构建等价（默认即全量内置插件）'
+}
+
 # 三种带后缀口径：完整包、完整包无 LLM、完整包无 ONNX；点了哪个只打哪个，都不点三种全打
-# （无后缀主包只有显式 -Partial 才构建）
+# （无后缀主包只有显式 -Partial 才构建；-AllPlugin 仅兼容旧命令，等价默认）
 $buildPartial = $false
 $buildAll = $true
 $buildNoLlm = $true
 $buildNoOnnx = $true
-if ($AllPlugin -or $Partial -or $NoLlm -or $NoOnnx) {
+if ($Partial -or $NoLlm -or $NoOnnx) {
     $buildPartial = [bool]$Partial
-    $buildAll = [bool]$AllPlugin
+    $buildAll = $false
     $buildNoLlm = [bool]$NoLlm
     $buildNoOnnx = [bool]$NoOnnx
 }
@@ -147,7 +152,7 @@ Get-ChildItem -LiteralPath $dist -File |
     Where-Object { $_.Name -like 'Hanbao-*.apk' -or $_.Name -like 'Hanbao-*-bundle-*.zip' -or $_.Name -like 'Companion-*.apk' -or $_.Name -like 'Companion-*-bundle-*.zip' -or $_.Name -like 'AiCompanion-*.apk' -or $_.Name -like 'AiCompanion-*-bundle-*.zip' -or $_.Name -eq 'SHA256SUMS.txt' } |
     Remove-Item -Force
 
-Write-Host "版本：$version  平台：$os-$arch  口径：partial=$buildPartial all-plugin=$buildAll no-llm=$buildNoLlm no-onnx=$buildNoOnnx"
+Write-Host "版本：$version  平台：$os-$arch  口径：主包=$buildPartial 完整包=$buildAll no-llm=$buildNoLlm no-onnx=$buildNoOnnx"
 
 $javaHome = Resolve-JavaHome
 if ($javaHome) { $env:JAVA_HOME = $javaHome }
@@ -181,7 +186,7 @@ try {
     $gradlew = Join-Path $root 'gradlew.bat'
     $apkSrc = Join-Path $root 'app\build\outputs\apk\release\app-release.apk'
 
-    function Copy-Apk([string] $label, [string] $name, [string] $scope, [string[]] $gradleArgs = @()) {
+    function Copy-Apk([string] $label, [string] $name, [string[]] $gradleArgs = @()) {
         Write-Host "-- 构建 $label --"
         & $gradlew :app:assembleRelease --console=plain @gradleArgs
         if ($LASTEXITCODE -ne 0) { throw "Gradle 构建失败（退出码 $LASTEXITCODE）" }
@@ -189,7 +194,7 @@ try {
         $dest = Join-Path $dist $name
         Copy-Item -LiteralPath $apkSrc -Destination $dest -Force
         # 校验包内插件资产确为完整 release 形态，杜绝半截目录混进分发包
-        & $py tools/check_apk_plugins.py $dest $scope
+        & $py tools/check_apk_plugins.py $dest --all-plugin
         if ($LASTEXITCODE -ne 0) { throw "APK 插件资产校验失败：$dest" }
         Write-Host "已产出：$dest"
     }
@@ -197,22 +202,22 @@ try {
     if ($buildPartial) {
         & $py tools/build_plugins.py release
         if ($LASTEXITCODE -ne 0) { throw "插件构建失败（退出码 $LASTEXITCODE）" }
-        Copy-Apk '主包' "Hanbao-$version.apk" '--slim'
+        Copy-Apk '主包' "Hanbao-$version.apk"
     }
     if ($buildAll) {
-        & $py tools/build_plugins.py release --all-plugin
+        & $py tools/build_plugins.py release
         if ($LASTEXITCODE -ne 0) { throw "插件构建失败（退出码 $LASTEXITCODE）" }
-        Copy-Apk '完整包' "Hanbao-$version-all-plugin.apk" '--all-plugin'
+        Copy-Apk '完整包' "Hanbao-$version-all-plugin.apk"
     }
     if ($buildNoLlm) {
-        & $py tools/build_plugins.py release --all-plugin
+        & $py tools/build_plugins.py release
         if ($LASTEXITCODE -ne 0) { throw "插件构建失败（退出码 $LASTEXITCODE）" }
-        Copy-Apk '完整包（无本机大模型）' "Hanbao-$version-all-plugin-no-llm.apk" '--all-plugin' @('-PexcludeLlm=true')
+        Copy-Apk '完整包（无本机大模型）' "Hanbao-$version-all-plugin-no-llm.apk" @('-PexcludeLlm=true')
     }
     if ($buildNoOnnx) {
-        & $py tools/build_plugins.py release --all-plugin
+        & $py tools/build_plugins.py release
         if ($LASTEXITCODE -ne 0) { throw "插件构建失败（退出码 $LASTEXITCODE）" }
-        Copy-Apk '完整包（无 onnx 与 LLM）' "Hanbao-$version-all-plugin-no-onnx.apk" '--all-plugin' @('-PexcludeOnnx=true')
+        Copy-Apk '完整包（无 onnx 与 LLM）' "Hanbao-$version-all-plugin-no-onnx.apk" @('-PexcludeOnnx=true')
     }
 
     # ---- 3/3 打包与校验清单 ----

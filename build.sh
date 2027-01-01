@@ -4,7 +4,7 @@
 # 用法（在本目录跑，Git Bash / MSYS2 / Linux / macOS 均可）：
 #   sh build.sh                  默认：三种带后缀 APK 全打（完整 / 无 LLM / 无 ONNX）
 #   sh build.sh --partial        只打无后缀主包
-#   sh build.sh --all-plugin     只打完整包
+#   sh build.sh --all-plugin     兼容旧命令，等价于默认（默认即全量内置插件，三种带后缀全打）
 #   sh build.sh --no-llm         只打完整包 · 无本机大模型（不带 llama.cpp 原生库）
 #   sh build.sh --no-onnx        只打完整包 · 无 onnx（不含 onnx 语音与 llama.cpp 原生库）
 #   sh build.sh --gate           构建前先跑 CI 门禁（tools/ci_gate.py）
@@ -12,12 +12,13 @@
 #   sh build.sh --help
 #
 # APK 口径（产物落在 dist/）：
-#   主仓内置插件全量打包（web-search、anniversary、gomoku、language-boost），
-#   不再区分精简包与全插件包，后缀只区分原生库配置：
-#   Hanbao-<version>-all-plugin.apk              完整包（默认）
-#   Hanbao-<version>-all-plugin-no-llm.apk       完整包 · 无本机大模型（默认，去掉 llama.cpp / ggml / OpenMP 原生库）
-#   Hanbao-<version>-all-plugin-no-onnx.apk      完整包 · 无 onnx（默认，再去掉 sherpa-onnx / onnxruntime，也不带本机大模型）
-#   Hanbao-<version>.apk                         无后缀主包（仅 --partial，插件内容与完整包一致）
+#   主仓内置插件全量打包（web-search、anniversary、gomoku、language-boost）。
+#   无后缀主包 Hanbao-<version>.apk 是唯一发行资产，-all-plugin 包名与它是历史兼容并行名，
+#   内容一致，建议只发无后缀主包；其余后缀只区分原生库裁剪：
+#   Hanbao-<version>-all-plugin.apk              历史兼容完整包（默认一并构建）
+#   Hanbao-<version>-all-plugin-no-llm.apk       无本机大模型（默认，去掉 llama.cpp / ggml / OpenMP 原生库）
+#   Hanbao-<version>-all-plugin-no-onnx.apk      无 onnx（默认，再去掉 sherpa-onnx / onnxruntime，也不带本机大模型）
+#   Hanbao-<version>.apk                         无后缀主包（仅 --partial，与完整包插件内容一致，发行推荐）
 # 两类裁剪包代码照编，对应功能卡片在运行时按原生库是否可加载自动隐藏并降级。
 # 其它插件（理科人设与工具箱、出行服务、棋类、石头剪刀布）按 build-config.toml 的
 # [[build.plugin_repos]] 附加仓库链接在构建期注入；CLI 在独立仓库 HanbaoCli。
@@ -42,14 +43,13 @@ git config core.hooksPath .githooks 2>/dev/null || true
 
 run_gate=0
 online=0
-all_plugin=0
 partial_only=0
 no_llm=0
 no_onnx=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
     --gate) run_gate=1 ;;
-    --all-plugin) all_plugin=1 ;;
+    --all-plugin) echo "提示：--all-plugin 已废弃，与默认构建等价（默认即全量内置插件）" >&2 ;;
     --partial) partial_only=1 ;;
     --no-llm) no_llm=1 ;;
     --no-onnx) no_onnx=1 ;;
@@ -117,18 +117,17 @@ PY
 
 # ---- 本次要构建的 APK 口径 ----
 # 三种带后缀全量口径各自独立：命令行点了哪个就只打哪个，一个都不点就三种全打
-# （三种口径插件内容一致，无后缀主包只有显式 --partial 才构建）。
+# （三种口径插件内容一致，无后缀主包只有显式 --partial 才构建；--all-plugin 仅兼容旧命令，等价默认）。
 build_partial=0
 build_all=1
 build_no_llm=1
 build_no_onnx=1
-if [ "$all_plugin" -eq 1 ] || [ "$partial_only" -eq 1 ] || [ "$no_llm" -eq 1 ] || [ "$no_onnx" -eq 1 ]; then
+if [ "$partial_only" -eq 1 ] || [ "$no_llm" -eq 1 ] || [ "$no_onnx" -eq 1 ]; then
     build_partial=0
     build_all=0
     build_no_llm=0
     build_no_onnx=0
     if [ "$partial_only" -eq 1 ]; then build_partial=1; fi
-    if [ "$all_plugin" -eq 1 ]; then build_all=1; fi
     if [ "$no_llm" -eq 1 ]; then build_no_llm=1; fi
     if [ "$no_onnx" -eq 1 ]; then build_no_onnx=1; fi
 fi
@@ -146,7 +145,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "版本：$version  平台：$os-$arch  口径：partial=$build_partial all-plugin=$build_all no-llm=$build_no_llm no-onnx=$build_no_onnx"
+echo "版本：$version  平台：$os-$arch  口径：主包=$build_partial 完整包=$build_all no-llm=$build_no_llm no-onnx=$build_no_onnx"
 
 # ---- JDK：自动纠正指到 bin 的 JAVA_HOME，否则 Gradle 报 invalid directory ----
 java_exe=java
@@ -215,33 +214,32 @@ apk_src="$root/app/build/outputs/apk/release/app-release.apk"
 build_apk() {
     label=$1
     out_name=$2
-    scope=$3
-    shift 3
+    shift 2
     echo "-- 构建 $label --"
     # 额外参数透传给 Gradle（裁剪包用 -PexcludeLlm=true / -PexcludeOnnx=true）
     "$gradle" :app:assembleRelease --console=plain "$@"
     [ -f "$apk_src" ] || { echo "未找到 APK：$apk_src" >&2; exit 1; }
     cp "$apk_src" "$dist/$out_name"
     # 校验包内插件资产确为完整 release 形态，杜绝半截目录混进分发包
-    "$py" tools/check_apk_plugins.py "$dist/$out_name" "$scope"
+    "$py" tools/check_apk_plugins.py "$dist/$out_name" --all-plugin
     echo "已产出：$dist/$out_name"
 }
 
 if [ "$build_partial" -eq 1 ]; then
     "$py" tools/build_plugins.py release
-    build_apk "主包" "Hanbao-$version.apk" --slim
+    build_apk "主包" "Hanbao-$version.apk"
 fi
 if [ "$build_all" -eq 1 ]; then
-    "$py" tools/build_plugins.py release --all-plugin
-    build_apk "完整包" "Hanbao-$version-all-plugin.apk" --all-plugin
+    "$py" tools/build_plugins.py release
+    build_apk "完整包" "Hanbao-$version-all-plugin.apk"
 fi
 if [ "$build_no_llm" -eq 1 ]; then
-    "$py" tools/build_plugins.py release --all-plugin
-    build_apk "完整包（无本机大模型）" "Hanbao-$version-all-plugin-no-llm.apk" --all-plugin -PexcludeLlm=true
+    "$py" tools/build_plugins.py release
+    build_apk "完整包（无本机大模型）" "Hanbao-$version-all-plugin-no-llm.apk" -PexcludeLlm=true
 fi
 if [ "$build_no_onnx" -eq 1 ]; then
-    "$py" tools/build_plugins.py release --all-plugin
-    build_apk "完整包（无 onnx 与 LLM）" "Hanbao-$version-all-plugin-no-onnx.apk" --all-plugin -PexcludeOnnx=true
+    "$py" tools/build_plugins.py release
+    build_apk "完整包（无 onnx 与 LLM）" "Hanbao-$version-all-plugin-no-onnx.apk" -PexcludeOnnx=true
 fi
 
 # ---- 3/3 打包与校验清单 ----

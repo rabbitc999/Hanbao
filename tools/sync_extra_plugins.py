@@ -24,9 +24,11 @@ import re
 import shutil
 import sys
 import tomllib
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "build-config.toml"
@@ -69,15 +71,24 @@ def github_headers() -> dict:
 
 
 def resolve_repo_url(item: dict) -> str:
-    """把 repo/tag 形式解析为 GitHub Release 的 zip 资产直链。"""
+    """把 repo/tag 形式解析为 GitHub Release 的 zip 资产直链，网络或响应异常给出中文报错。"""
     repo = str(item.get("repo", "")).strip()
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
         raise SystemExit(f"附加插件仓库 repo 格式非法：{repo}")
     tag = str(item.get("tag", "")).strip()
     path = f"/repos/{repo}/releases/tags/{tag}" if tag else f"/repos/{repo}/releases/latest"
-    req = urllib.request.Request("https://api.github.com" + path, headers=github_headers())
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        release = json.load(resp)
+    try:
+        req = urllib.request.Request("https://api.github.com" + path, headers=github_headers())
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            release = json.load(resp)
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"查询附加插件仓库 {repo} 的 Release 失败（HTTP {e.code}）：{e.reason}")
+    except urllib.error.URLError as e:
+        raise SystemExit(f"查询附加插件仓库 {repo} 的 Release 失败：{e.reason}")
+    except (TimeoutError, OSError) as e:
+        raise SystemExit(f"查询附加插件仓库 {repo} 的 Release 超时或网络异常：{e}")
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"附加插件仓库 {repo} 的 Release 响应解析失败：{e}")
     short = repo.split("/", 1)[1]
     assets = [
         a for a in release.get("assets", [])
@@ -90,24 +101,40 @@ def resolve_repo_url(item: dict) -> str:
     return str(assets[0]["browser_download_url"])
 
 
-def download(url: str, expected_sha: str) -> Path:
-    """下载并缓存 zip，校验主机白名单与可选 SHA-256。"""
-    from urllib.parse import urlparse
+def sha_matches(digest: str, expected_sha: str) -> bool:
+    """比对 SHA-256；没有配置期望值时视为通过。"""
+    expected = expected_sha.strip().lower()
+    return not expected or digest.lower() == expected
 
+
+def download(url: str, expected_sha: str) -> Path:
+    """下载并缓存 zip，校验主机白名单与可选 SHA-256；缓存命中也要先过校验。"""
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS or parsed.username or parsed.password:
         raise SystemExit(f"附加插件地址只允许 HTTPS GitHub 链接且不能带凭证：{url}")
     CACHE.mkdir(parents=True, exist_ok=True)
     cached = CACHE / (hashlib.sha256(url.encode("utf-8")).hexdigest()[:16] + ".zip")
     if cached.is_file():
-        return cached
+        cached_digest = hashlib.sha256(cached.read_bytes()).hexdigest()
+        if sha_matches(cached_digest, expected_sha):
+            return cached
+        # 旧缓存与当前 sha256 配置不符时丢弃重下，避免校验被缓存短路绕过。
+        print(f"[extra-plugins] 缓存 SHA-256 与配置不一致，重新下载 {url}", file=sys.stderr)
+        cached.unlink()
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        blob = resp.read()
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            blob = resp.read()
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"下载附加插件失败（HTTP {e.code}）：{url}")
+    except urllib.error.URLError as e:
+        raise SystemExit(f"下载附加插件失败：{url}（{e.reason}）")
+    except (TimeoutError, OSError) as e:
+        raise SystemExit(f"下载附加插件超时或网络异常：{url}（{e}）")
     if not blob.startswith(b"PK\x03\x04"):
         raise SystemExit(f"附加插件下载内容不是 zip：{url}")
     digest = hashlib.sha256(blob).hexdigest()
-    if expected_sha and digest.lower() != expected_sha.strip().lower():
+    if not sha_matches(digest, expected_sha):
         raise SystemExit(f"附加插件 SHA-256 不匹配：{url}（实际 {digest}）")
     cached.write_bytes(blob)
     print(f"[extra-plugins] 已缓存 {url}（{len(blob)} bytes）")

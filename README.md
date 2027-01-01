@@ -41,7 +41,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 自包含构建可用根目录 `build-config.toml` 声明嵌入的本机大模型、SenseVoice / Kokoro 语音模型与预置伙伴能力，并用 `[build.native]` 选择 ONNX / LLM 两套 so；构建期写入明文 API Key 会产生敏感包，最好不要分发。具体口径见 [项目口径说明](doc/08-项目口径说明.md)。
 
-发布 tag（如 `v1.0.0`）与 GitHub Release 只对应 APK 的三段式 `versionName`，每次发行分两类资产：`Hanbao-<版本>.apk` 与 `Hanbao-<版本>-all-plugin.apk`，插件内容一致，后缀只区分原生库配置（口径见 [项目口径说明](doc/08-项目口径说明.md)）。`versionCode` 与版本号字符串解耦，无论版本怎么变化都保持单调不减（只增或不变），确保侧载覆盖安装始终能识别为升级。Rust 命令行与本机服务已拆到独立仓库 [HanbaoCli](https://github.com/rabbitc999/HanbaoCli)，不随本仓库发版，也不进 APK 的 Release 资产。
+发布 tag（如 `v1.0.0`）与 GitHub Release 只对应 APK 的三段式 `versionName`，每次发行只发布无后缀主包 `Hanbao-<版本>.apk`，含主仓全部 4 个内置插件；带 `-all-plugin` 的包名与它是历史兼容并行名，内容一致，建议只发无后缀主包（口径见 [项目口径说明](doc/08-项目口径说明.md)）。`versionCode` 与版本号字符串解耦，无论版本怎么变化都保持单调不减（只增或不变），确保侧载覆盖安装始终能识别为升级。Rust 命令行与本机服务已拆到独立仓库 [HanbaoCli](https://github.com/rabbitc999/HanbaoCli)，不随本仓库发版，也不进 APK 的 Release 资产。
 
 ## 文档
 

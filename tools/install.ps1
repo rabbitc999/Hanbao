@@ -7,7 +7,7 @@
     用法：
       .\tools\install.ps1                       # 默认 debug 全插件版：完整构建 -> 安装 -> 拉起
       .\tools\install.ps1 -Release              # release 全插件版：插件编成字节码，完整构建 -> 安装
-      .\tools\install.ps1 -DefaultPlugin        # 只打默认插件版，不带上可选插件
+      .\tools\install.ps1 -DefaultPlugin        # 兼容旧命令，当前内置插件全量打包，与默认一致
       .\tools\install.ps1 -X86                  # 额外打进 x86_64 so（装 x86 模拟器时才需要）
       .\tools\install.ps1 -Release -BuildOnly   # 只构建 release APK，不碰手机
       .\tools\install.ps1 -s 998f7aff           # 指定设备（同时连着模拟器和真机时必须指定）
@@ -18,7 +18,7 @@
       .\tools\install.ps1 -Help                 # 显示本帮助
 
     默认带全部插件；语音识别走角色耳朵选定的在线服务商（非流式），不暂存本地权重。
-    需要只装默认插件时传 -DefaultPlugin 或 --no-all-plugin。
+    内置插件全量打包，-DefaultPlugin 与 --no-all-plugin 只为兼容旧命令保留，与默认一致。
 
     也接受 install.sh 的 GNU 风格参数（--release / --build-only / --no-prebuild /
     --no-build / --no-launch / --log / --x86 / --serial <设备号> / -s <设备号> / -h）。
@@ -71,7 +71,7 @@ function Show-Usage {
 ==> 用法：
   .\tools\install.ps1                       # 默认 debug 全插件版：完整构建 -> 安装 -> 拉起
   .\tools\install.ps1 -Release              # release 全插件版：插件编成字节码，完整构建 -> 安装
-  .\tools\install.ps1 -DefaultPlugin        # 只打默认插件版，不带上可选插件
+  .\tools\install.ps1 -DefaultPlugin        # 兼容旧命令，当前内置插件全量打包，与默认一致
   .\tools\install.ps1 -X86                  # 额外打进 x86_64 so（装 x86 模拟器时才需要）
   .\tools\install.ps1 -Release -BuildOnly   # 只构建 release APK，不碰手机
   .\tools\install.ps1 -s 998f7aff           # 指定设备（同时连着模拟器和真机时必须指定）
@@ -80,7 +80,7 @@ function Show-Usage {
   .\tools\install.ps1 -NoLaunch             # 装完不拉起 App
   .\tools\install.ps1 -Log                  # 装完清一次 logcat 并跟本应用进程日志（Ctrl-C 退出）
   .\tools\install.ps1 -Help                 # 显示本帮助
-  默认带全部插件，只装默认插件可传 -DefaultPlugin 或 --no-all-plugin。
+  内置插件全量打包，-DefaultPlugin 或 --no-all-plugin 只为兼容旧命令保留，与默认一致。
   同时兼容 install.sh 的 --release / --build-only / --no-prebuild / --no-build /
   --no-launch / --log / --x86 / --serial <设备号> / -s <设备号> / -h
 '@ | Write-Host
@@ -88,9 +88,7 @@ function Show-Usage {
 
 # ---- 1. 参数归一化：同时支持 PowerShell 风格与 install.sh 风格 ----
 
-# 默认打全插件版，和 Release 的 Hanbao-*-all-plugin.apk 一致；显式传
-# -DefaultPlugin / --no-all-plugin 才退回只带默认插件的口径。
-$IncludeAllPlugins = (-not $DefaultPlugin) -or $AllPlugin
+# 内置插件全量打包，-AllPlugin / -DefaultPlugin / --no-all-plugin 只为兼容旧命令保留。
 
 for ($i = 0; $i -lt $Extra.Count; $i++) {
     $arg = $Extra[$i]
@@ -103,10 +101,10 @@ for ($i = 0; $i -lt $Extra.Count; $i++) {
         "--no-build"       { $NoBuild = $true; continue }
         "--no-launch"      { $NoLaunch = $true; continue }
         "--log"            { $Log = $true; continue }
-        "--all-plugin"     { $IncludeAllPlugins = $true; continue }
-        "--no-all-plugin"  { $IncludeAllPlugins = $false; continue }
-        "--default-plugin" { $IncludeAllPlugins = $false; continue }
-        "--partial"        { $IncludeAllPlugins = $false; continue }
+        "--all-plugin"     { continue }
+        "--no-all-plugin"  { continue }
+        "--default-plugin" { continue }
+        "--partial"        { continue }
         "--x86"            { $X86 = $true; continue }
         "-h"               { $Help = $true; continue }
         "--help"           { $Help = $true; continue }
@@ -228,10 +226,8 @@ if ($DoBuild) {
         $pythonExe = Find-Python
         if (-not $pythonExe) { die "找不到 python：装好 Python 3 并加入 PATH" }
         $buildPlugins = Join-Path $Root "tools\build_plugins.py"
-        $pluginSuffix = if ($IncludeAllPlugins) { '，全插件' } else { '' }
-        say "生成插件资源（$BuildType$pluginSuffix）…"
+        say "生成插件资源（$BuildType，全部内置插件）…"
         $pluginArgs = @($buildPlugins, $BuildType)
-        if ($IncludeAllPlugins) { $pluginArgs += '--all-plugin' }
         & $pythonExe @pluginArgs
         if ($LASTEXITCODE -ne 0) { die "插件资源生成失败" }
     } else {

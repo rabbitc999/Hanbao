@@ -2,7 +2,7 @@
 rem AiCompanion/build.bat -- Windows double-click wrapper for build.sh
 rem All arguments are forwarded to build.sh, e.g.:
 rem   build.bat                 default: all-plugin + all-plugin-no-llm + all-plugin-no-onnx
-rem   build.bat --all-plugin    all-plugin variant only
+rem   build.bat --all-plugin    deprecated alias of default (all built-in plugins already included)
 rem   build.bat --gate          run CI gate first
 rem Run `sh build.sh --help` for the full option list.
 setlocal

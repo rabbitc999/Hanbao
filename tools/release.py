@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
-"""构建两种插件配比的 release APK，并发布成 GitHub Release。
+"""构建主包 release APK，并发布成 GitHub Release。
 
 本机没有 gh CLI，但 Git 凭据管理器里存着能推 origin 的 token，
 所以走 `git credential fill` 取凭据 + GitHub REST API，不需要额外配置。
 
-发行分两类，每个 Release 同时上传两个 APK 资产：
+每个 Release 只上传一个发行 APK 资产：
 - `Hanbao-<版本>.apk`：主包，含主仓全部 4 个内置插件（联网搜索 / 纪念日 / 五子棋 / language-boost）；
-- `Hanbao-<版本>-all-plugin.apk`：与主包插件内容一致，仅文件名后缀不同。
+带 `-all-plugin` 的包名与无后缀主包是历史兼容并行名，插件内容一致，已不再作为发行资产。
 
 理科人设与工具箱、出行服务已拆成独立仓库 StemHanbaoPlugins 与 TravelHanbaoPlugins，
 在 build-config.toml 的 [[build.plugin_repos]] 里填 GitHub Release 链接即可按需打进 APK。
 
-脚本会自己按两种口径各构建一次（发版前默认会先跑一遍 CI 门禁，失败直接停止，不建议跳过）。
+脚本会自己构建一次主包（发版前默认会先跑一遍 CI 门禁，失败直接停止，不建议跳过）。
 语音识别优先本地 SenseVoice（模型由应用内按需下载），未下载时回退角色耳朵选定的在线服务商；发行包不附带本地识别权重。
 必须先把改动提交并推到 origin：tag 会落在当时远端默认分支的提交上。
 
@@ -22,7 +22,7 @@
     # 紧急情况才跳过门禁；正常发布不要加
     python tools/release.py --tag v1.0.0 --notes-file tools/out/notes.md --skip-gate
 
---dry-run 会校验：CI 门禁、凭据能不能用、两种 APK 能否构建出来、tag 与 versionName 口径对不对，
+--dry-run 会校验：CI 门禁、凭据能不能用、主包 APK 能否构建出来、tag 与 versionName 口径对不对，
 但不创建任何远端东西。
 """
 
@@ -43,20 +43,9 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 API = "https://api.github.com"
 UA = "Hanbao-release/1.0"
 
-# 两类发行版：主包与带 -all-plugin 后缀的完整包，插件内容一致（主仓内置插件全量打包）。
-# suffix 同时决定 APK 资产名与临时文件名后缀。
-VARIANTS = (
-    {"key": "partial", "label": "主包", "all_plugin": False, "suffix": ""},
-    {
-        "key": "all-plugin",
-        "label": "完整包",
-        "all_plugin": True,
-        "suffix": "-all-plugin",
-    },
-)
-# 先构建完整包再构建主包：两个口径插件内容一致（全部内置插件），最后一次 build_plugins
-# 落在工作区的 assets 也是全量资产，发版后直接跑 Gradle 不会漏插件。
-BUILD_ORDER = (VARIANTS[1], VARIANTS[0])
+# 唯一发行版：无后缀主包，含主仓全部 4 个内置插件。
+# suffix 同时决定 APK 资产名与临时文件名后缀，留空对应 Hanbao-<版本>.apk。
+VARIANTS = ({"key": "partial", "label": "主包", "suffix": ""},)
 
 
 def git(*args):
@@ -135,11 +124,9 @@ def java_env():
 
 
 def build_variant(variant, env):
-    """按指定插件配比构建一次 release APK，返回临时副本路径与构建版本号。"""
+    """构建一次 release APK，返回临时副本路径与构建版本号。"""
     print("\n== 构建%s ==" % variant["label"], flush=True)
     cmd = [sys.executable, os.path.join(TOOLS, "build_plugins.py"), "release"]
-    if variant["all_plugin"]:
-        cmd.append("--all-plugin")
     run_cmd(cmd)
     gradle = os.path.join(ROOT, "gradlew.bat" if os.name == "nt" else "gradlew")
     run_cmd([gradle, ":app:assembleRelease", "--offline", "--console=plain"], env=env)
@@ -175,7 +162,7 @@ def call(url, tok, method="GET", body=None, ctype="application/json", raw=None):
 
 
 def main():
-    """构建部分插件 / 全插件两种 APK 并发布 GitHub Release；--dry-run 时不实际发布。"""
+    """构建主包 APK 并发布 GitHub Release；--dry-run 时不实际发布。"""
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", required=True)
     ap.add_argument("--name", default="")
@@ -204,16 +191,16 @@ def main():
         raise SystemExit("凭据无效（HTTP %s）：%s" % (status, me))
     print("凭据      : ok (%s)" % me.get("login"))
 
-    # 每种插件配比各打一次包；两份包版本号必须一致。
+    # 只构建主包一次；插件资产由 build_plugins 全量编译。
     env = java_env()
     built = {}
     versions = set()
-    for variant in BUILD_ORDER:
+    for variant in VARIANTS:
         path, version_name = build_variant(variant, env)
         built[variant["key"]] = path
         versions.add(version_name)
     if len(versions) != 1:
-        raise SystemExit("两次构建的 versionName 不一致：%s" % sorted(versions))
+        raise SystemExit("构建的 versionName 不一致：%s" % sorted(versions))
     name = versions.pop()
 
     notes = ""
@@ -269,7 +256,7 @@ def main():
         raise SystemExit("创建 release 失败（HTTP %s）：%s" % (status, rel))
     print("release   : %s" % rel["html_url"])
 
-    # 2) 上传两种 APK 资产；重发同 tag 时先删掉同名旧资产，避免 422。
+    # 2) 上传发行 APK 资产；重发同 tag 时先删掉同名旧资产，避免 422。
     upload_url = rel["upload_url"].split("{")[0]
     existing_assets = {a["name"]: a["id"] for a in rel.get("assets", [])}
     ctype = (
@@ -278,7 +265,7 @@ def main():
     )
     for variant in VARIANTS:
         path = built[variant["key"]]
-        # 资产名跟 tag 去 v 后的串走：Hanbao-1.0.0.apk 与 Hanbao-1.0.0-all-plugin.apk。
+        # 资产名跟 tag 去 v 后的串走：Hanbao-1.0.0.apk。
         asset_name = "Hanbao-%s%s.apk" % (tag_version, variant["suffix"])
         if asset_name in existing_assets:
             del_status, _ = call(

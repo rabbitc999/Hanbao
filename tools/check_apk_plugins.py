@@ -6,8 +6,8 @@
 没有入口字节码，属于不可用故障包。本脚本在产出 dist/ 之前逐包核对，失败即中止。
 
 用法：
-    python tools/check_apk_plugins.py dist/Hanbao-1.0.0-all-plugin.apk
-    python tools/check_apk_plugins.py dist/Hanbao-1.0.0.apk --slim
+    python tools/check_apk_plugins.py dist/Hanbao-1.0.0.apk
+    python tools/check_apk_plugins.py dist/Hanbao-1.0.0.apk --all-plugin
 """
 
 from __future__ import annotations
@@ -26,25 +26,23 @@ BYTECODE_MAGIC = b"\x1bLuaT"
 SCRIPT_SRC = re.compile(r"<script[^>]+src\s*=", re.IGNORECASE)
 LINK_HREF = re.compile(r"<link[^>]+href\s*=", re.IGNORECASE)
 BRIDGE_MARKER = "companion-canvas-bridge:v1"
-# 不再区分精简包与全插件包，主仓内置插件全量打包，所以两种口径期望同一集合并集为空。
-SLIM_EXCLUDED: frozenset[str] = frozenset()
 
 
-def source_plugins(all_plugin: bool) -> set[str]:
-    """按口径从插件源码真相源推导期望的插件目录集合。"""
+def source_plugins() -> set[str]:
+    """从插件源码真相源推导期望的插件目录集合，主仓内置插件全部纳入。"""
     return {
         p.name
         for p in (ROOT / "plugins").iterdir()
-        if p.is_dir() and (p / "manifest.toml").is_file() and (all_plugin or p.name not in SLIM_EXCLUDED)
+        if p.is_dir() and (p / "manifest.toml").is_file()
     }
 
 
-def check(apk: Path, all_plugin: bool) -> list[str]:
+def check(apk: Path) -> list[str]:
     """返回 APK 插件资产的所有问题；空列表表示通过。"""
     errors: list[str] = []
     if not apk.is_file():
         return [f"APK 不存在：{apk}"]
-    expected = source_plugins(all_plugin)
+    expected = source_plugins()
     with zipfile.ZipFile(apk) as z:
         names = z.namelist()
         actual = {
@@ -99,18 +97,16 @@ def main() -> int:
     """解析参数并校验单个 APK；任何问题都以非零码退出。"""
     parser = argparse.ArgumentParser(description="校验 APK 内插件资产是否为完整 release 形态")
     parser.add_argument("apk", type=Path, help="待校验的 APK 路径")
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument("--all-plugin", action="store_true", help="全部内置插件口径（兼容旧参数）")
-    group.add_argument("--slim", action="store_true", help="精简包口径（兼容旧参数，当前与全量一致）")
+    # 唯一口径是全部内置插件，保留 --all-plugin 只为兼容旧命令；旧的 --slim 已移除。
+    parser.add_argument("--all-plugin", action="store_true", help="全部内置插件口径（唯一口径，兼容旧命令）")
     args = parser.parse_args()
-    errors = check(args.apk, all_plugin=not args.slim)
+    errors = check(args.apk)
     if errors:
         print(f"[check_apk_plugins] 失败：{args.apk}", file=sys.stderr)
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
         return 1
-    scope = "精简包口径（当前与全量一致）" if args.slim else "全部内置插件"
-    print(f"[check_apk_plugins] 通过：{args.apk.name}（{scope}，release 形态）")
+    print(f"[check_apk_plugins] 通过：{args.apk.name}（全部内置插件，release 形态）")
     return 0
 
 
