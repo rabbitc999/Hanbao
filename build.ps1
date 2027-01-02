@@ -7,7 +7,7 @@
     最后把本次产出的 APK、整包 zip 与 SHA256SUMS.txt 汇总到 dist/。
 
     默认三种带后缀 APK 全打：完整包、无本机大模型包、无 onnx 包（无后缀主包仅 -Partial）；
-    主仓内置插件全量打包（含 language-boost），不再区分精简包与全插件包；
+    主仓内置插件全量打包（仅 web-search），不再区分精简包与全插件包；
     无后缀主包与 -all-plugin 包名是历史兼容并行名，内容一致，建议只发无后缀主包，其余后缀只区分原生库裁剪；
     其它插件按 build-config.toml 的 [[build.plugin_repos]] 附加仓库链接在构建期注入；
     CLI 在独立仓库 HanbaoCli，不在本仓库构建；

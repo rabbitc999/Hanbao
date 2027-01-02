@@ -188,19 +188,17 @@ class PluginManager(
         const val MAX_EVENT_QUEUE = 128
         const val MAX_EVENTS_PER_DRAIN = 32
         /**
-         * 首次启动 / 尚无开关记录时默认启用的插件白名单：Android 内置插件全部默认开启。
+         * 首次启动 / 尚无开关记录时默认启用的插件白名单：目前只含主仓内置的联网搜索。
          * 构建期通过附加仓库注入的插件按用户自己的开关状态启用，不在此强开。
          * CLI 保持精简口径，不再与本白名单保持一致（CLI 侧见 `cli/src/config.rs`）。
          */
-        val DEFAULT_ENABLED_PLUGINS: Set<String> = setOf(
-            "anniversary", "gomoku", "language-boost", "web-search",
-        )
+        val DEFAULT_ENABLED_PLUGINS: Set<String> = setOf("web-search")
 
         /**
          * 默认开关收口版本：旧版本会把当时的默认开关显式落库，
          * 只改白名单常量对老安装不生效，升级后第一次启动按版本号收口一次。
          */
-        private const val DEFAULTS_REV = 4
+        private const val DEFAULTS_REV = 5
         private const val PREFS = "plugin_defaults"
         private const val KEY_DEFAULTS_REV = "defaults_rev"
 

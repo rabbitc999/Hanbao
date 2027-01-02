@@ -13,7 +13,7 @@
 
 ## 0. 三分钟最小插件
 
-一个目录 + 两个文件即可加载。内置插件源码放在项目根 `plugins/<id>/`，改完跑 `python tools/build_plugins.py debug|release` 同步到 `app/src/main/assets/plugins/`（构建产物；主仓内置插件全量打包，含 language-boost，`--all-plugin` 仅为兼容旧命令保留）；用户插件打包成 zip 后，在插件页点右上角导入，填 zip 直链自动下载安装，或选本地文件，重启 App 后在插件列表打开它。
+一个目录 + 两个文件即可加载。内置插件源码放在项目根 `plugins/<id>/`，改完跑 `python tools/build_plugins.py debug|release` 同步到 `app/src/main/assets/plugins/`（构建产物；主仓内置插件全量打包，`--all-plugin` 仅为兼容旧命令保留）；用户插件打包成 zip 后，在插件页点右上角导入，填 zip 直链自动下载安装，或选本地文件，重启 App 后在插件列表打开它。
 
 ```text
 my-plugin/
@@ -92,7 +92,7 @@ App 启动
 
 **关键点**
 
-- **默认启用的插件才会建 LuaState** 具体名单见 [项目口径说明](08-项目口径说明.md)，其余插件用户不打开就不建 LuaState，你的脚本一行都不会跑。
+- **默认启用的插件才会建 LuaState** 具体名单见 [项目口径说明](07-项目口径说明.md)，其余插件用户不打开就不建 LuaState，你的脚本一行都不会跑。
 - **事件钩子要预探测** 只有 `HOOK_NAMES` 里的 8 个函数会被 `getGlobal` 探测并缓存；没导出的钩子不会被调用，也不报错。
 - **工具函数不探测** `spec()`、`specs()`、`handle()`、`handle_tool()` 由框架直接按名调用，不需要写进 `manifest.hooks`，但**必须声明 `kind: ["tool"]`** 才会注册。
 - **失败隔离** 单个钩子抛异常 → 记运行日志 + 连续失败计数，满 5 次自动禁用该插件，不影响聊天主流程。
@@ -486,12 +486,12 @@ local ok, env = pcall(json.decode, raw)
 
 | 想学什么 | 看哪个 |
 |:---|:---|
-| `on_prompt` 条件注入 + 读包内文件 + 读设置 | `language-boost/main.lua` |
-| 单工具 `spec()` + `handle_tool()` + `host_kv_*` 持久化 + HTML 画布 + `host_notify` 系统提醒 | `anniversary/main.lua` + `web/` |
+| `on_prompt` 条件注入 + 读包内文件 + 读设置 | 独立仓库 LanguageBoostHanbaoPlugins 的 `main.lua` |
+| 单工具 `spec()` + `handle_tool()` + `host_kv_*` 持久化 + HTML 画布 + `host_notify` 系统提醒 | 独立仓库 AnniversaryHanbaoPlugins 的 `main.lua` + `web/` |
 | 多工具 `specs()` + `handle_tool()` + `on_prompt` / `on_timer` + `require` 模块 + 离线数据 + 路线推算 | 独立仓库 TravelHanbaoPlugins 的 `main.lua` + `modules/` |
-| 薄桥接系统能力 `host_web_search` | `web-search/main.lua` |
+| 薄桥接系统能力 `host_web_search` | 主仓内置 `plugins/web-search/main.lua` |
 
-主仓 4 个内置插件（`web-search`、`anniversary`、`gomoku`、`language-boost`）的源码都在 `plugins/` 里可作范例；理科人设与工具箱、出行服务、象棋、围棋、石头剪刀布的源码在各自独立仓库。
+主仓内置插件目前只有 `web-search`，源码在 `plugins/web-search/` 里可作范例；纪念日与待办、五子棋、语言增强包、理科人设与工具箱、出行服务、象棋、围棋、石头剪刀布的源码在各自独立仓库。
 
 每个插件的 `manifest.toml`、`string.lua`、`SKILL.md` 一并对照看，manifest 决定"能做什么"，string.lua 存长文案与格式化模板，SKILL.md 决定"模型怎么用"。
 

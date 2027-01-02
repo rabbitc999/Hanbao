@@ -101,3 +101,12 @@ speech_synthesis = false
 #
 # [[build.plugin_repos]]
 # url = "https://github.com/rabbitc999/RpsHanbaoPlugins/releases/download/v2.1.0/RpsHanbaoPlugins-2.1.0.zip"
+#
+# [[build.plugin_repos]]
+# url = "https://github.com/rabbitc999/AnniversaryHanbaoPlugins/releases/download/v1.1.0/AnniversaryHanbaoPlugins-1.1.0.zip"
+#
+# [[build.plugin_repos]]
+# url = "https://github.com/rabbitc999/GomokuHanbaoPlugins/releases/download/v1.2.0/GomokuHanbaoPlugins-1.2.0.zip"
+#
+# [[build.plugin_repos]]
+# url = "https://github.com/rabbitc999/LanguageBoostHanbaoPlugins/releases/download/v2.0.0/LanguageBoostHanbaoPlugins-2.0.0.zip"

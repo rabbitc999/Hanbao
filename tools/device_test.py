@@ -49,8 +49,8 @@ ACTIVITIES = [
 # 固定坐标预设（模拟器实际分辨率 1080x2400，2026-12-08 uiautomator 实测）。
 # 截图预览会缩放成 720x1600，点击必须用这里的原始坐标。
 COORDS = {
-    # 内置插件按 id 排序：anniversary / language-boost / travel-buddy / web-search
-    # 这组坐标是旧插件列表的实测值；合并出 travel-buddy 后列表行数变化，需真机重新实测再点。
+    # 这组坐标是旧插件列表的实测值；现在主仓内置只剩 web-search，
+    # 其余插件靠附加插件仓库注入，列表行数会变，需真机重新实测再点。
     "plugin_anniversary_toggle": (864, 497),
     "plugin_language_toggle": (864, 675),
     "plugin_travel_toggle": (864, 853),

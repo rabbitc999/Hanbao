@@ -12,7 +12,7 @@
 #   sh build.sh --help
 #
 # APK 口径（产物落在 dist/）：
-#   主仓内置插件全量打包（web-search、anniversary、gomoku、language-boost）。
+#   主仓内置插件全量打包（仅 web-search）。
 #   无后缀主包 Hanbao-<version>.apk 是唯一发行资产，-all-plugin 包名与它是历史兼容并行名，
 #   内容一致，建议只发无后缀主包；其余后缀只区分原生库裁剪：
 #   Hanbao-<version>-all-plugin.apk              历史兼容完整包（默认一并构建）
@@ -20,14 +20,14 @@
 #   Hanbao-<version>-all-plugin-no-onnx.apk      无 onnx（默认，再去掉 sherpa-onnx / onnxruntime，也不带本机大模型）
 #   Hanbao-<version>.apk                         无后缀主包（仅 --partial，与完整包插件内容一致，发行推荐）
 # 两类裁剪包代码照编，对应功能卡片在运行时按原生库是否可加载自动隐藏并降级。
-# 其它插件（理科人设与工具箱、出行服务、棋类、石头剪刀布）按 build-config.toml 的
+# 其它插件（理科人设与工具箱、出行服务、纪念日与待办、棋类、语言增强包、石头剪刀布）按 build-config.toml 的
 # [[build.plugin_repos]] 附加仓库链接在构建期注入；CLI 在独立仓库 HanbaoCli。
 #
 # 语音识别优先本地 SenseVoice（模型按需下载到应用私有目录），未下载时回退角色耳朵选定的在线服务商；权重不打包进 APK。
 #
 # 阶段（开始前先检测 JDK / Python / node，自动纠正指向 bin 的 JAVA_HOME）：
 #   1. 插件：用 luac54 把 plugins/ 入口编译成 Lua 5.4 字节码，落到 app/src/main/assets/plugins/，
-#      再合并 build-config.toml 声明的附加插件仓库；主仓内置插件全量打包。
+#      再合并 build-config.toml 声明的附加插件仓库；主仓内置插件全量打包（web-search）。
 #   2. Android：按口径分别 ./gradlew :app:assembleRelease，复制到 dist/ 并校验插件资产形态。
 #   3. 汇总到 dist/，并生成 SHA256SUMS.txt 与整包 zip（含本次产出的全部 APK）。
 #

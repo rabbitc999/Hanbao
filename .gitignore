@@ -67,7 +67,7 @@ ac_copy.db
 # ================= 提示词构建产物 =================
 # 提示词唯一真相源在仓库根 prompt/（入库）；Android 放进 assets/prompts/，
 # 由 tools/sync_prompts.py 生成（Gradle syncPrompts 在构建前自动同步），
-# 属于构建产物，不入库。详见 doc/07-架构与硬约束.md。CLI 已拆为独立仓库 HanbaoCli。
+# 属于构建产物，不入库。详见 doc/06-架构与硬约束.md。CLI 已拆为独立仓库 HanbaoCli。
 /app/src/main/assets/prompts/
 
 # ================= Python 工具 =================

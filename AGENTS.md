@@ -6,7 +6,7 @@
 
 - Android APK 版本 **1.0.0**，以 `app/build.gradle.kts` 的 `versionName` 为准；`versionCode` 单调不减，当前 106。CLI 已拆到独立仓库 HanbaoCli，不再在本仓库；发布 tag 为三段式 `vX.Y.Z`，APK 只在 GitHub Releases 分发。
 - 插件源码真相源是根 `plugins/`，`app/src/main/assets/plugins/` 是构建产物；JNI 包名 `com.rabbitc.hanbao.lua.jni`，改 `android-lua/src/lib.rs` 必须重编两 ABI `.so` 并跑 host-test。APK 默认只装 `arm64-v8a` 一套 so（避免 x86_64 让体积膨胀），CI 用 `-PincludeX86=true` 验证 x86_64 可打包后删除验证 APK。
-- 版本号、单测项数、数据库 schema、插件名单与语音失败行为等易漂移口径集中在 `doc/08-项目口径说明.md`，其它文档链接指向、不重复列举具体值；改动时先改代码真相源，再只更新该文档一处，最后跑 `python tools/ci_gate.py` 核对门禁同步口径。
+- 版本号、单测项数、数据库 schema、插件名单与语音失败行为等易漂移口径集中在 `doc/07-项目口径说明.md`，其它文档链接指向、不重复列举具体值；改动时先改代码真相源，再只更新该文档一处，最后跑 `python tools/ci_gate.py` 核对门禁同步口径。
 
 ## 红线
 
@@ -31,7 +31,6 @@
 - `doc/02-开发指南.md` 架构、数据模型、构建与测试
 - `doc/03-插件开发.md`、`doc/04-插件API参考.md`，插件规范与 API
 - `doc/05-关联仓库与附加插件.md` 本仓库范围、HanbaoCli 与独立插件仓库、附加插件装法
-- `doc/06-棋类插件原理.md` 棋类插件实现思路
-- `doc/07-架构与硬约束.md` 完整硬规则、上下文口径、情绪关系、发布与已知坑
-- `doc/08-项目口径说明.md` 版本号、单测项数、数据库 schema、插件名单、语音失败行为等口径的唯一陈述处
-- `doc/09-快速开始.md` 下载安装、第一次配置与从源码构建运行
+- `doc/06-架构与硬约束.md` 完整硬规则、上下文口径、情绪关系、发布与已知坑
+- `doc/07-项目口径说明.md` 版本号、单测项数、数据库 schema、插件名单、语音失败行为等口径的唯一陈述处
+- `doc/08-快速开始.md` 下载安装、第一次配置与从源码构建运行

@@ -4,8 +4,7 @@
 不需要模拟器，也不需要真机。分两层：
 
 1. Lua 脚本：tools/lua_plugin_smoke.py 用 android-lua 的 lua54 加载全部内置插件的
-   main.lua，验证 spec()/handle()/on_prompt()；tools/board_games_test.py 跑五子棋对弈；
-   tools/anniversary_test.py 跑纪念日与待办。
+   main.lua，验证 spec()/handle()/on_prompt()。
 2. App 单测（可选 --with-gradle）：跑 Gradle testDebugUnitTest，
    校验 manifest / README / moduleDependencies。
 
@@ -40,8 +39,6 @@ LUA_EXE = (
 CARGO_EXE = "cargo.exe" if os.name == "nt" else "cargo"
 LOCAL_PROPERTIES = ROOT / "local.properties"
 SMOKE = ROOT / "tools" / "lua_plugin_smoke.py"
-BOARD_TEST = ROOT / "tools" / "board_games_test.py"
-ANNIVERSARY_TEST = ROOT / "tools" / "anniversary_test.py"
 
 JAVA_EXE = "java.exe" if os.name == "nt" else "java"
 
@@ -128,7 +125,7 @@ def ensure_lua54() -> None:
 
 
 def test_plugins(sample: str | None = None) -> None:
-    """依次运行内置插件冒烟、五子棋对弈与纪念日测试；sample 传给冒烟脚本。"""
+    """运行内置插件冒烟；sample 传给冒烟脚本。"""
     ensure_lua54()
     require(SMOKE.is_file(), f"缺少插件冒烟脚本：{SMOKE}")
 
@@ -138,17 +135,6 @@ def test_plugins(sample: str | None = None) -> None:
         cmd.append(f"--sample={sample}")
     rc = run(cmd, cwd=ROOT)
     require(rc == 0, "插件 Lua 冒烟失败")
-
-    step("运行五子棋插件对弈测试")
-    require(BOARD_TEST.is_file(), f"缺少五子棋测试：{BOARD_TEST}")
-    rc = run([sys.executable, BOARD_TEST], cwd=ROOT)
-    require(rc == 0, "五子棋插件对弈测试失败")
-
-    step("运行纪念日与待办插件测试")
-    require(ANNIVERSARY_TEST.is_file(), f"缺少纪念日测试：{ANNIVERSARY_TEST}")
-    rc = run([sys.executable, ANNIVERSARY_TEST], cwd=ROOT)
-    require(rc == 0, "纪念日与待办插件测试失败")
-
 
 
 def test_gradle(java_home: Path) -> None:

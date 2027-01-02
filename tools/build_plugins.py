@@ -151,7 +151,7 @@ def find_luac(explicit: str | None) -> Path | None:
 
 
 MANIFEST_NAMES = ("manifest.toml", "manifest.json")
-# 不再区分精简包与全插件包：主仓内置插件全部打包，language-boost 也在包内。
+# 不再区分精简包与全插件包：主仓内置插件全部打包。
 # 这个集合保留为空集，只是为了让 ensure_source 的跳过分支与旧调用点不必改签名。
 SLIM_EXCLUDED_PLUGINS: frozenset[str] = frozenset()
 
