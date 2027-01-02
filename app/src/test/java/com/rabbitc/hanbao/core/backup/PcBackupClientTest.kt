@@ -23,6 +23,18 @@ import kotlin.concurrent.thread
 class PcBackupClientTest {
 
     @Test
+    fun `parse backup port from relay discovery response`() {
+        assertEquals(
+            29333,
+            PcBackupClient.parseBackupPort("""{"data":{"ok":true,"enabled":true,"port":29333}}"""),
+        )
+        assertTrue(PcBackupClient.parseBackupPort("""{"data":{"port":0}}""") == null)
+        assertTrue(PcBackupClient.parseBackupPort("""{"data":{"port":70000}}""") == null)
+        assertTrue(PcBackupClient.parseBackupPort("""{"data":{}}""") == null)
+        assertTrue(PcBackupClient.parseBackupPort("not-json") == null)
+    }
+
+    @Test
     fun `host is taken from relay service base url`() {
         assertEquals("192.168.1.5", PcBackupClient.hostOf("http://192.168.1.5:8895/v1"))
         assertEquals("relay.example.com", PcBackupClient.hostOf(" https://relay.example.com/v1 "))

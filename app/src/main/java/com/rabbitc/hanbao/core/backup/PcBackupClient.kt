@@ -9,6 +9,13 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 /**
  * 中转站备份（备份到中转站 / 从中转站加载备份）的局域网客户端。电脑端即中转站服务端。
@@ -61,6 +68,36 @@ object PcBackupClient {
     )
 
     // ---- 上传与下载 ----
+    /** 备份端口发现超时：局域网很快，失败就回落默认端口，不拖慢界面。 */
+    private const val DISCOVERY_TIMEOUT_MS = 3_000L
+    private val discoveryClient = OkHttpClient.Builder()
+        .connectTimeout(DISCOVERY_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .readTimeout(DISCOVERY_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .build()
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * 从憨包中转站服务的 Base URL 自动发现备份 TCP 端口：
+     * 请求 `{root}/relay/backup` 取 `data.port`（免 Bearer，只回开关与端口，不含密钥）。
+     * 老版本 CLI 没有该接口或网络异常时返回 null，调用方回落 [DEFAULT_PORT]。
+     */
+    fun discoverBackupPort(baseUrl: String): Int? {
+        val root = com.rabbitc.hanbao.core.ai.ProviderCapabilityBridge.relayRoot(baseUrl) ?: return null
+        val request = Request.Builder().url("$root/relay/backup").get().build()
+        return runCatching {
+            discoveryClient.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                parseBackupPort(resp.body?.string().orEmpty())
+            }
+        }.getOrNull()
+    }
+
+    /** 纯解析 `/relay/backup` 响应里的 `data.port`，范围 1..65535，便于单测。 */
+    fun parseBackupPort(raw: String): Int? = runCatching {
+        val data = json.parseToJsonElement(raw).jsonObject["data"]?.jsonObject ?: return null
+        data["port"]?.jsonPrimitive?.intOrNull?.takeIf { it in 1..65535 }
+    }.getOrNull()
+
     /**
      * 从憨包中转站服务的 Base URL 中取备份主机名（不含端口）；
      * 没写协议头的地址按 `http://` 解析，地址为空或解析不出主机时返回 null。
@@ -310,7 +347,7 @@ object PcBackupClient {
         return key
     }
 
-    private const val API_KEY_INVALID_MESSAGE = "所选服务的 API KEY 格式不对（应以 sk-hb- 开头，且不能包含空白）"
+    private const val API_KEY_INVALID_MESSAGE = "所选服务的 API KEY 无效"
 
     /** 下载指定备份时校验文件名：空串表示取最新；非空只允许字母数字与 `._-` 且以 `.bak` 结尾。 */
     private fun normalizeFileName(raw: String): String? {

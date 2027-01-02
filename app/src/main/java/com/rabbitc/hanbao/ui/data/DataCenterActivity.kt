@@ -18,6 +18,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.rabbitc.hanbao.R
 import com.rabbitc.hanbao.core.theme.ThemeStyle
@@ -44,12 +45,14 @@ class DataCenterActivity : AppCompatActivity() {
 
     private val vm: DataCenterViewModel by viewModels { DataCenterViewModel.factory(this) }
 
-    /** 中转站备份端口与所选憨包中转站服务记住上次用的，换 Wi-Fi 后不用重选。 */
+    /** 记住上次选中的憨包中转站服务，换 Wi-Fi 后不用重选。 */
     private val pcPrefs by lazy { getSharedPreferences("local_ui", MODE_PRIVATE) }
 
     /** 可选的憨包中转站服务列表与当前选中的那一个；备份地址与 API KEY 都取自所选服务。 */
     private var relayServices: List<AiProviderEntity> = emptyList()
     private var selectedService: AiProviderEntity? = null
+    /** 备份端口从中转站自动获取，老版本不支持时回落 [PcBackupClient.DEFAULT_PORT]。 */
+    private var discoveredPort: Int = PcBackupClient.DEFAULT_PORT
 
     private val exportLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -120,7 +123,7 @@ class DataCenterActivity : AppCompatActivity() {
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            // 本地导出密码与中转站备份端口都在本页表单里，底部要同时避让导航栏与输入法。
+            // 本地导出密码在本页表单里，底部要同时避让导航栏与输入法。
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             v.setPadding(bars.left, 0, bars.right, maxOf(bars.bottom, ime))
             insets
@@ -134,13 +137,8 @@ class DataCenterActivity : AppCompatActivity() {
             binding.btnExport.isEnabled = (it?.length ?: 0) >= 6
         }
 
-        // 旧版本手填的电脑地址已废弃，地址改由所选憨包中转站服务的 Base URL 推导
-        pcPrefs.edit().remove(KEY_PC_HOST_LEGACY).apply()
-        binding.pcPortInput.setText(
-            pcPrefs.getInt(KEY_PC_PORT, PcBackupClient.DEFAULT_PORT).toString(),
-        )
-        binding.pcPortInput.doAfterTextChanged { renderPcService() }
-        binding.btnChoosePcService.setOnClickListener { chooseRelayService() }
+        // 旧版本手填的电脑地址与备份端口已废弃，地址取所选服务 Base URL，端口自动发现
+        pcPrefs.edit().remove(KEY_PC_HOST_LEGACY).remove(KEY_PC_PORT_LEGACY).apply()
         binding.btnBackupToPc.setOnClickListener { backupToPc() }
         binding.btnLoadFromPc.setOnClickListener { loadFromPc() }
 
@@ -174,27 +172,41 @@ class DataCenterActivity : AppCompatActivity() {
                 pcPrefs.edit().remove(KEY_PC_SERVICE_ID).apply()
             }
             selectedService = chosen
-            renderPcService()
+            renderServiceChips()
+            if (chosen != null) discoverPortFor(chosen)
         }
     }
 
-    /** 刷新所选服务的展示文案：显示服务名与由 Base URL 推导出的备份地址。 */
-    private fun renderPcService() {
-        val service = selectedService
-        if (service == null) {
-            binding.pcServiceValue.text = if (relayServices.isEmpty()) {
-                "还没有憨包中转站服务，请先到伙伴能力里添加"
-            } else {
-                "未选择，点下方按钮选择憨包中转站服务"
-            }
-            return
+    /** 用与伙伴能力预设一致的芯片铺开可选的憨包中转站服务，选中态即当前服务。 */
+    private fun renderServiceChips() {
+        binding.pcServiceGroup.setOnCheckedChangeListener(null)
+        binding.pcServiceGroup.removeAllViews()
+        binding.pcServiceHint.isVisible = relayServices.isEmpty()
+        var checkedId = View.NO_ID
+        relayServices.forEach { service ->
+            val chip = layoutInflater.inflate(R.layout.item_chip_qq, binding.pcServiceGroup, false) as Chip
+            chip.id = View.generateViewId()
+            chip.text = service.name
+            chip.tag = service.id
+            binding.pcServiceGroup.addView(chip)
+            if (service.id == selectedService?.id) checkedId = chip.id
         }
-        val host = PcBackupClient.hostOf(service.baseUrl)
-        val port = binding.pcPortInput.text?.toString()?.trim().orEmpty()
-        binding.pcServiceValue.text = if (host == null) {
-            "已选：${service.name}（Base URL 无效，请先在伙伴能力里修改）"
-        } else {
-            "已选：${service.name}（备份地址 $host:$port）"
+        if (checkedId != View.NO_ID) binding.pcServiceGroup.check(checkedId)
+        binding.pcServiceGroup.setOnCheckedChangeListener { group, checkedId ->
+            if (checkedId == View.NO_ID) return@setOnCheckedChangeListener
+            val chip = group.findViewById<Chip>(checkedId) ?: return@setOnCheckedChangeListener
+            val id = chip.tag as? Long ?: return@setOnCheckedChangeListener
+            val chosen = relayServices.firstOrNull { it.id == id } ?: return@setOnCheckedChangeListener
+            selectedService = chosen
+            pcPrefs.edit().putLong(KEY_PC_SERVICE_ID, chosen.id).apply()
+            discoverPortFor(chosen)
+        }
+    }
+
+    /** 从中转站自动获取备份端口；老版本不支持 `/relay/backup` 时回落默认 28302。 */
+    private fun discoverPortFor(service: AiProviderEntity) {
+        lifecycleScope.launch {
+            discoveredPort = vm.discoverBackupPort(service.baseUrl) ?: PcBackupClient.DEFAULT_PORT
         }
     }
 
@@ -235,14 +247,14 @@ class DataCenterActivity : AppCompatActivity() {
 
     // ---------- 中转站备份 ----------
 
-    /** 一次中转站备份的目标：主机名取自所选服务的 Base URL，端口沿用端口输入框。 */
+    /** 一次中转站备份的目标：主机名取自所选服务的 Base URL，端口自动从中转站获取。 */
     private data class BackupTarget(val host: String, val port: Int)
 
     /**
-     * 校验所选憨包中转站服务与端口，返回备份目标。
-     * 地址不再手填：主机取所选服务 Base URL 的主机名，端口默认 28302 可改并按上次记住。
+     * 校验所选憨包中转站服务，返回备份目标。
+     * 地址与端口都不手填：主机取所选服务 Base URL 的主机名，端口由中转站 `/relay/backup` 自动提供。
      *
-     * @return 校验通过的备份目标；未选服务或填写不对时返回 null 并提示
+     * @return 校验通过的备份目标；未选服务或地址不对时返回 null 并提示
      */
     private fun backupTarget(): BackupTarget? {
         val service = selectedService
@@ -259,13 +271,8 @@ class DataCenterActivity : AppCompatActivity() {
             toast("所选服务地址是手机本机，请在该服务里填电脑的局域网 IP")
             return null
         }
-        val port = binding.pcPortInput.text?.toString()?.trim()?.toIntOrNull()
-        if (port == null || port !in 1..65535) {
-            toast("端口不对")
-            return null
-        }
-        pcPrefs.edit().putLong(KEY_PC_SERVICE_ID, service.id).putInt(KEY_PC_PORT, port).apply()
-        return BackupTarget(host, port)
+        pcPrefs.edit().putLong(KEY_PC_SERVICE_ID, service.id).apply()
+        return BackupTarget(host, discoveredPort)
     }
 
     /**
@@ -291,31 +298,6 @@ class DataCenterActivity : AppCompatActivity() {
             return null
         }
         return key
-    }
-
-    /**
-     * 选择中转站服务：单选已添加的憨包中转站服务，选定后记住，备份地址和 API KEY 都取自它。
-     */
-    private fun chooseRelayService() {
-        val services = relayServices
-        if (services.isEmpty()) {
-            toast("还没有憨包中转站服务，请先到伙伴能力里添加")
-            return
-        }
-        val labels = services.map { service ->
-            val host = PcBackupClient.hostOf(service.baseUrl)
-            if (host == null) "${service.name}（Base URL 无效）" else "${service.name}（$host）"
-        }.toTypedArray()
-        MaterialAlertDialogBuilder(this, R.style.Theme_Companion_Dialog)
-            .setTitle("选择憨包中转站服务")
-            .setItems(labels) { _, which ->
-                val chosen = services[which]
-                selectedService = chosen
-                pcPrefs.edit().putLong(KEY_PC_SERVICE_ID, chosen.id).apply()
-                renderPcService()
-            }
-            .setNegativeButton("取消", null)
-            .show()
     }
 
     /**
@@ -363,7 +345,7 @@ class DataCenterActivity : AppCompatActivity() {
     }
 
     /**
-     * 从中转站加载备份：先校验所选服务与端口，再打开备份选择页列出该服务名下的全部备份；
+     * 从中转站加载备份：先校验所选服务，再打开备份选择页列出该服务名下的全部备份；
      * 用户选中一份后由 [loadBackupFromRelay] 下载并继续预览 / 导入。
      */
     private fun loadFromPc() {
@@ -377,7 +359,6 @@ class DataCenterActivity : AppCompatActivity() {
             RelayBackupPickerActivity.intent(
                 this,
                 service.id,
-                service.name,
                 target.host,
                 target.port,
             ),
@@ -564,7 +545,8 @@ class DataCenterActivity : AppCompatActivity() {
     companion object {
         /** 旧版本手填电脑地址的偏好键，升级后清掉；地址改由所选憨包中转站服务推导。 */
         private const val KEY_PC_HOST_LEGACY = "pc_backup_host"
-        private const val KEY_PC_PORT = "pc_backup_port"
+        /** 旧版本手填备份端口的偏好键，升级后清掉；端口改由中转站自动提供。 */
+        private const val KEY_PC_PORT_LEGACY = "pc_backup_port"
         /** 上次选中的憨包中转站服务 id；0 表示还没选过。 */
         private const val KEY_PC_SERVICE_ID = "pc_backup_service_id"
 

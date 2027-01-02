@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.rabbitc.hanbao.core.backup.BackupEnvelope
 import com.rabbitc.hanbao.core.backup.BackupException
 import com.rabbitc.hanbao.core.backup.BackupManager
+import com.rabbitc.hanbao.core.backup.PcBackupClient
 import com.rabbitc.hanbao.core.backup.ImportPreview
 import com.rabbitc.hanbao.core.backup.ImportStrategy
 import com.rabbitc.hanbao.core.companion.CustomTraitCatalog
@@ -143,6 +144,11 @@ class DataCenterViewModel(private val db: AppDatabase, private val context: Cont
         val ref = provider.apiKeyRef
         if (ref.isBlank()) return@withContext null
         vault.decrypt(ref)?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** 从中转站服务的 Base URL 自动发现备份端口；老版本 CLI 不支持时返回 null，由调用方回落默认端口。 */
+    suspend fun discoverBackupPort(baseUrl: String): Int? = withContext(Dispatchers.IO) {
+        PcBackupClient.discoverBackupPort(baseUrl)
     }
 
     // ---- 执行导入与工厂 ----

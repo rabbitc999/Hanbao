@@ -21,15 +21,6 @@
             android:text="选择要加载的备份" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/serviceHint"
-        style="@style/QqMuted"
-        android:layout_width="match_parent"
-        android:paddingStart="@dimen/page_margin"
-        android:paddingTop="@dimen/gap_4"
-        android:paddingEnd="@dimen/page_margin"
-        android:paddingBottom="@dimen/gap_4" />
-
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

@@ -94,46 +94,23 @@
                     android:text="中转站备份" />
 
                 <TextView
-                    style="@style/QqMuted"
+                    style="@style/QqFormLabel"
+                    android:text="选择中转站服务" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/pcServiceGroup"
                     android:layout_width="match_parent"
-                    android:text="选一个已添加的憨包中转站服务即可备份：地址取该服务的 Base URL 主机，API KEY 也用该服务的，按 KEY 独立存放，无需再填电脑地址和 API KEY。" />
+                    android:layout_height="wrap_content"
+                    app:chipSpacingHorizontal="@dimen/gap_6"
+                    app:chipSpacingVertical="@dimen/gap_6"
+                    app:singleSelection="true" />
 
                 <TextView
-                    style="@style/QqFormLabel"
-                    android:text="憨包中转站服务" />
-                <TextView
-                    android:id="@+id/pcServiceValue"
+                    android:id="@+id/pcServiceHint"
                     style="@style/QqMuted"
                     android:layout_width="match_parent"
-                    android:layout_marginTop="@dimen/gap_8"
-                    android:text="未选择" />
-                <Button
-                    android:id="@+id/btnChoosePcService"
-                    style="@style/QqWideButton.Secondary"
-                    android:layout_width="match_parent"
-                    android:layout_marginTop="@dimen/gap_8"
-                    android:text="选择憨包中转站服务" />
-
-                <TextView
-                    style="@style/QqFormLabel"
-                    android:text="备份端口" />
-                <EditText
-                    android:id="@+id/pcPortInput"
-                    style="@style/QqInput"
-                    android:layout_marginTop="@dimen/gap_8"
-                    android:hint="端口"
-                    android:importantForAutofill="no"
-                    android:inputType="number"
-                    android:maxLines="1"
-                    android:text="28302" />
-
-                <TextView
-                    style="@style/QqFormLabel"
-                    android:text="备份加密" />
-                <TextView
-                    style="@style/QqMuted"
-                    android:layout_width="match_parent"
-                    android:text="备份前自动加密 .bak，无需备份密码；中转站端也不需要备份密码或数据库密码。" />
+                    android:text="还没有憨包中转站服务，请先到伙伴能力里添加"
+                    android:visibility="gone" />
 
                 <TextView
                     style="@style/QqFormLabel"

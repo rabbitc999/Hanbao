@@ -59,15 +59,6 @@ class RelayBackupPickerActivity : AppCompatActivity() {
         MetroInsets.padHead(binding.headBar)
         binding.btnBack.setOnClickListener { finish() }
         binding.btnRetry.setOnClickListener { loadBackups() }
-
-        val serviceName = intent.getStringExtra(EXTRA_SERVICE_NAME).orEmpty()
-        val host = intent.getStringExtra(EXTRA_HOST).orEmpty()
-        val port = intent.getIntExtra(EXTRA_PORT, PcBackupClient.DEFAULT_PORT)
-        binding.serviceHint.text = if (serviceName.isNotBlank()) {
-            "服务：$serviceName（$host:$port）"
-        } else {
-            "$host:$port"
-        }
         loadBackups()
     }
 
@@ -158,7 +149,6 @@ class RelayBackupPickerActivity : AppCompatActivity() {
         /** 回传给数据中心的结果键：用户选中的备份文件名。 */
         const val EXTRA_FILE_NAME = "fileName"
         private const val EXTRA_PROVIDER_ID = "providerId"
-        private const val EXTRA_SERVICE_NAME = "serviceName"
         private const val EXTRA_HOST = "host"
         private const val EXTRA_PORT = "port"
 
@@ -167,20 +157,17 @@ class RelayBackupPickerActivity : AppCompatActivity() {
          *
          * @param context 上下文
          * @param providerId 所选憨包中转站服务 id（用于读回加密保存的 API KEY）
-         * @param serviceName 所选服务名称（仅用于顶部展示）
          * @param host 由服务 Base URL 推导出的备份主机
-         * @param port 备份端口
+         * @param port 自动发现的备份端口
          * @return Intent 类型结果
          */
         fun intent(
             context: Context,
             providerId: Long,
-            serviceName: String,
             host: String,
             port: Int,
         ): Intent = Intent(context, RelayBackupPickerActivity::class.java)
             .putExtra(EXTRA_PROVIDER_ID, providerId)
-            .putExtra(EXTRA_SERVICE_NAME, serviceName)
             .putExtra(EXTRA_HOST, host)
             .putExtra(EXTRA_PORT, port)
     }
