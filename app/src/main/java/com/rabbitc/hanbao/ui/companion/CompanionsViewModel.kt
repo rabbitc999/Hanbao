@@ -50,6 +50,21 @@ data class PersonalityDraft(
     val relationLocked: Boolean = PersonaSettings.DEFAULT_RELATION_LOCKED,
     /** 角色嘴巴的在线语音合成音色 id；空 = 跟随服务商目录默认音色。 */
     val mouthVoice: String = "",
+    // ---- 角色级主动消息：与 PersonaSettings 键名一一对应，缺省关闭 ----
+    /** 本角色是否参与主动消息；默认关，角色编辑页的主动消息卡开启。 */
+    val proactiveEnabled: Boolean = PersonaSettings.DEFAULT_PROACTIVE_ENABLED,
+    /** 主动消息最短安静分钟数；0 = 未配置，worker 回落 60。 */
+    val proactiveMinMinutes: Int = 0,
+    /** 主动消息最长安静分钟数；0 = 未配置，worker 回落 180。 */
+    val proactiveMaxMinutes: Int = 0,
+    /** 角色级免打扰时段开关；默认开（夜间静默，沿用历史行为）。 */
+    val quietEnabled: Boolean = PersonaSettings.DEFAULT_QUIET_ENABLED,
+    /** 角色级免打扰起始分钟数（当天 0 点起算）。 */
+    val quietStartMinute: Int = PersonaSettings.DEFAULT_QUIET_START_MINUTE,
+    /** 角色级免打扰结束分钟数（当天 0 点起算）。 */
+    val quietEndMinute: Int = PersonaSettings.DEFAULT_QUIET_END_MINUTE,
+    /** 角色级每天主动消息条数上限；0 = 不限。 */
+    val proactiveDailyLimit: Int = 0,
     /**
      * 角色级提示词增强设置，按插件 id 分组；缺省为空表，由增强页与创建流程补齐模板默认值。
      * 必须随草稿一起回写，否则编辑角色其它字段时会把已保存的增强设置抹掉。

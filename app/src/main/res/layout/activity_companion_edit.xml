@@ -149,6 +149,35 @@
                     android:text="扩展设置" />
 
                 <LinearLayout
+                    android:id="@+id/rowOpenProactive"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_field"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:layout_marginBottom="8dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="@dimen/gap_10"
+                    android:paddingEnd="@dimen/gap_10">
+
+                    <TextView
+                        style="@style/QqBody"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="主动消息设置"
+                        android:textColor="@color/qq_text" />
+
+                    <TextView
+                        style="@style/QqMuted"
+                        android:layout_width="wrap_content"
+                        android:text=">  "
+                        android:textColor="@color/qq_text" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/rowOpenPluginEnhancement"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

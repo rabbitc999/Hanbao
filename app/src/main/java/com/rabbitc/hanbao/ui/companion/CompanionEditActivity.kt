@@ -134,6 +134,22 @@ class CompanionEditActivity : AppCompatActivity() {
     private var companionMode: Boolean = PersonaSettings.DEFAULT_COMPANION_MODE
     /** 不让 Ta 修改关系：角色级关系锁定，默认关；仅陪伴类型有效。 */
     private var relationLocked: Boolean = PersonaSettings.DEFAULT_RELATION_LOCKED
+
+    // ---- 角色级主动消息：整套能力跟角色走，聊天设置页不再有全局开关 ----
+    /** 本角色是否参与主动消息；默认关。军师与关系关闭的角色连卡片都不显示。 */
+    private var proactiveEnabled: Boolean = PersonaSettings.DEFAULT_PROACTIVE_ENABLED
+    /** 主动消息最短安静分钟数；0 = 未配置，worker 回落 60。 */
+    private var proactiveMinMinutes: Int = 0
+    /** 主动消息最长安静分钟数；0 = 未配置，worker 回落 180。 */
+    private var proactiveMaxMinutes: Int = 0
+    /** 角色级免打扰时段开关；默认开（夜间静默沿用历史行为）。 */
+    private var quietEnabled: Boolean = PersonaSettings.DEFAULT_QUIET_ENABLED
+    /** 角色级免打扰起始分钟数（当天 0 点起算，可跨零点）。 */
+    private var quietStartMinute: Int = PersonaSettings.DEFAULT_QUIET_START_MINUTE
+    /** 角色级免打扰结束分钟数（当天 0 点起算）。 */
+    private var quietEndMinute: Int = PersonaSettings.DEFAULT_QUIET_END_MINUTE
+    /** 角色级每天主动消息条数上限；0 = 不限。 */
+    private var dailyLimit: Int = 0
     /** 军师场景：预设标签文字或自定义文本；空 = 不限制场景。 */
     private var advisorScene: String = ""
     /** 场景是否选中自定义；为 true 时显示输入框，并由输入框驱动 [advisorScene]。 */
@@ -276,6 +292,8 @@ class CompanionEditActivity : AppCompatActivity() {
         binding.relationEnabledSwitch.setOnCheckedChangeListener { _, checked ->
             if (loading) return@setOnCheckedChangeListener
             relationEnabled = checked
+            // 主动关怀属于关系化行为：关系一关就藏起主动消息卡，worker 侧同一条硬边界
+            renderPersonaSections()
             autoSave.trigger()
         }
         // 陪伴模式：仅陪伴类型有效，军师定位下置灰禁用；改动走角色草稿自动保存
@@ -303,6 +321,13 @@ class CompanionEditActivity : AppCompatActivity() {
             if (loading) return@setOnCheckedChangeListener
             relationLocked = checked
             autoSave.trigger()
+        }
+
+        // ---- 角色级主动消息：独立设置页入口 ----
+        // 开关与滑杆都在 ProactiveRoleSettingsActivity 里改（即时落库），
+        // 本页只承载当前值随人格草稿一起回写，返回时在 onResume 重读同步，避免保存时抹掉。
+        binding.rowOpenProactive.setOnClickListener {
+            startActivity(ProactiveRoleSettingsActivity.intent(this, companionId))
         }
 
         customCatalog = com.rabbitc.hanbao.core.companion.CustomTraitsStore.load(this)
@@ -344,6 +369,15 @@ class CompanionEditActivity : AppCompatActivity() {
                     mouthVoice = PersonaSettings.mouthVoiceOf(fresh.personalityJson)
                 }
                 pluginEnhancement = RolePluginEnhancements.of(fresh.personalityJson)
+                // 从主动消息设置页返回：重读角色级主动消息字段，
+                // 那边即时落库，本页后续 save() 若仍拿旧值会把新配置整个覆盖回去。
+                proactiveEnabled = PersonaSettings.proactiveEnabledOf(fresh.personalityJson)
+                proactiveMinMinutes = PersonaSettings.proactiveMinMinutesOf(fresh.personalityJson)
+                proactiveMaxMinutes = PersonaSettings.proactiveMaxMinutesOf(fresh.personalityJson)
+                quietEnabled = PersonaSettings.quietEnabledOf(fresh.personalityJson)
+                quietStartMinute = PersonaSettings.quietStartMinuteOf(fresh.personalityJson)
+                quietEndMinute = PersonaSettings.quietEndMinuteOf(fresh.personalityJson)
+                dailyLimit = PersonaSettings.proactiveDailyLimitOf(fresh.personalityJson)
             }
         }
     }
@@ -428,6 +462,14 @@ class CompanionEditActivity : AppCompatActivity() {
             relationEnabled = PersonaSettings.relationEnabledOf(c.personalityJson)
             companionMode = PersonaSettings.companionModeOf(c.personalityJson)
             relationLocked = PersonaSettings.relationLockedOf(c.personalityJson)
+            // 角色级主动消息整套参数：缺键回落默认（主动关、免打扰开 22:00-8:00、不限条数）
+            proactiveEnabled = PersonaSettings.proactiveEnabledOf(c.personalityJson)
+            proactiveMinMinutes = PersonaSettings.proactiveMinMinutesOf(c.personalityJson)
+            proactiveMaxMinutes = PersonaSettings.proactiveMaxMinutesOf(c.personalityJson)
+            quietEnabled = PersonaSettings.quietEnabledOf(c.personalityJson)
+            quietStartMinute = PersonaSettings.quietStartMinuteOf(c.personalityJson)
+            quietEndMinute = PersonaSettings.quietEndMinuteOf(c.personalityJson)
+            dailyLimit = PersonaSettings.proactiveDailyLimitOf(c.personalityJson)
             advisorScene = PersonaSettings.advisorSceneOf(c.personalityJson)
             advisorTone = PersonaSettings.advisorToneOf(c.personalityJson)
             advisorProfile = PersonaSettings.advisorProfileOf(c.personalityJson)
@@ -779,6 +821,8 @@ class CompanionEditActivity : AppCompatActivity() {
         // ---- 陪伴专属卡片：军师定位下整张 gone，不占空间 ----
         val companionVisible = !advisor
         binding.companionTraitsCard.isVisible = companionVisible
+        // ---- 主动消息入口：军师与关闭关系系统的角色直接隐藏该行（主动关怀属于关系化行为） ----
+        binding.rowOpenProactive.isVisible = companionVisible && relationEnabled
         // ---- 军师不演情绪也不演化关系：三项能力开关置灰禁用，保留可见以便说明当前状态 ----
         binding.moodEnabledSwitch.isEnabled = companionVisible
         binding.relationEnabledSwitch.isEnabled = companionVisible
@@ -1113,6 +1157,14 @@ class CompanionEditActivity : AppCompatActivity() {
                 advisorProfile = advisorProfile,
                 mouthVoice = mouthVoice.trim(),
                 pluginEnhancement = pluginEnhancement,
+                // 角色级主动消息整套参数随草稿回写；最长小于最短时按最短收敛
+                proactiveEnabled = proactiveEnabled,
+                proactiveMinMinutes = proactiveMinMinutes,
+                proactiveMaxMinutes = proactiveMaxMinutes.coerceAtLeast(proactiveMinMinutes),
+                quietEnabled = quietEnabled,
+                quietStartMinute = quietStartMinute,
+                quietEndMinute = quietEndMinute,
+                proactiveDailyLimit = dailyLimit,
             )
             val payload = json.encodeToString(PersonalityDraft.serializer(), draft)
             val current = existing

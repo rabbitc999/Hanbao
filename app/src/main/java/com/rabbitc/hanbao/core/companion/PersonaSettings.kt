@@ -34,6 +34,23 @@ object PersonaSettings {
     /** 角色嘴巴的在线语音合成音色 id；空 = 跟随服务商默认音色。 */
     const val KEY_MOUTH_VOICE = "mouthVoice"
 
+    // ---- 角色级主动消息：整套能力跟角色走，不再有全局开关 ----
+
+    /** 本角色是否参与主动消息；默认关，角色编辑页开启。 */
+    const val KEY_PROACTIVE_ENABLED = "proactiveEnabled"
+    /** 主动消息最短安静分钟数；0 = 未配置，worker 回落默认 60。 */
+    const val KEY_PROACTIVE_MIN_MINUTES = "proactiveMinMinutes"
+    /** 主动消息最长安静分钟数；0 = 未配置，worker 回落默认 180。 */
+    const val KEY_PROACTIVE_MAX_MINUTES = "proactiveMaxMinutes"
+    /** 角色级免打扰时段开关；默认开（沿用历史夜间静默行为）。 */
+    const val KEY_QUIET_ENABLED = "quietEnabled"
+    /** 角色级免打扰起始分钟数（当天 0 点起算，可跨零点）。 */
+    const val KEY_QUIET_START_MINUTE = "quietStartMinute"
+    /** 角色级免打扰结束分钟数（当天 0 点起算）。 */
+    const val KEY_QUIET_END_MINUTE = "quietEndMinute"
+    /** 角色级每天主动消息条数上限；0 = 不限。 */
+    const val KEY_PROACTIVE_DAILY_LIMIT = "proactiveDailyLimit"
+
     const val KIND_COMPANION = "COMPANION"
     const val KIND_ADVISOR = "ADVISOR"
 
@@ -42,6 +59,15 @@ object PersonaSettings {
     const val DEFAULT_RELATION_ENABLED = true
     const val DEFAULT_COMPANION_MODE = true
     const val DEFAULT_RELATION_LOCKED = false
+
+    /** 角色级主动消息与免打扰的默认值：主动默认关，免打扰默认开（22:00 到次日 8:00）。 */
+    const val DEFAULT_PROACTIVE_ENABLED = false
+    const val DEFAULT_QUIET_ENABLED = true
+    const val DEFAULT_QUIET_START_MINUTE = 22 * 60
+    const val DEFAULT_QUIET_END_MINUTE = 8 * 60
+    /** 主动消息窗口的兜底默认值：开关开着但没配过滑杆时按 60～180 分钟随机。 */
+    const val DEFAULT_PROACTIVE_MIN_MINUTES = 60
+    const val DEFAULT_PROACTIVE_MAX_MINUTES = 180
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -62,6 +88,10 @@ object PersonaSettings {
     /** 读取字符串字段并 trim；空串或坏 JSON 返回空串。 */
     private fun stringOf(raw: String, key: String): String =
         objOf(raw)?.get(key)?.jsonPrimitive?.content?.trim().orEmpty()
+
+    /** 读取整数字段；缺键、坏 JSON 或非数字返回默认值，JSON 数字与数字字符串都认。 */
+    private fun intOf(raw: String, key: String, default: Int): Int =
+        objOf(raw)?.get(key)?.jsonPrimitive?.content?.trim()?.toIntOrNull() ?: default
 
     // ---- 角色定位：未知值回落陪伴角色 ----
 
@@ -179,4 +209,37 @@ object PersonaSettings {
      */
     fun relationLockAppliesOf(personalityJson: String): Boolean =
         !isAdvisor(personalityJson) && relationLockedOf(personalityJson)
+
+    // ---- 角色级主动消息：开关、随机发送窗口、免打扰与每日上限 ----
+    //
+    // 主动消息不再是全局设置，整套参数跟角色走；worker 只看这些键，
+    // 全局表里的 proactive_enabled / quiet_* / proactive_idle_* 旧键不再读取。
+
+    /** 本角色是否参与主动消息；默认关。军师与关系关闭的角色由 worker 硬边界排除。 */
+    fun proactiveEnabledOf(personalityJson: String): Boolean =
+        boolOf(personalityJson, KEY_PROACTIVE_ENABLED, DEFAULT_PROACTIVE_ENABLED)
+
+    /** 主动消息最短安静分钟数；0 = 未配置，调用方回落 [DEFAULT_PROACTIVE_MIN_MINUTES]。 */
+    fun proactiveMinMinutesOf(personalityJson: String): Int =
+        intOf(personalityJson, KEY_PROACTIVE_MIN_MINUTES, 0)
+
+    /** 主动消息最长安静分钟数；0 = 未配置，调用方回落 [DEFAULT_PROACTIVE_MAX_MINUTES]。 */
+    fun proactiveMaxMinutesOf(personalityJson: String): Int =
+        intOf(personalityJson, KEY_PROACTIVE_MAX_MINUTES, 0)
+
+    /** 角色级免打扰时段开关；默认开，与旧全局行为一致。 */
+    fun quietEnabledOf(personalityJson: String): Boolean =
+        boolOf(personalityJson, KEY_QUIET_ENABLED, DEFAULT_QUIET_ENABLED)
+
+    /** 角色级免打扰起始分钟数；缺键回落 22:00。 */
+    fun quietStartMinuteOf(personalityJson: String): Int =
+        intOf(personalityJson, KEY_QUIET_START_MINUTE, DEFAULT_QUIET_START_MINUTE)
+
+    /** 角色级免打扰结束分钟数；缺键回落 8:00。 */
+    fun quietEndMinuteOf(personalityJson: String): Int =
+        intOf(personalityJson, KEY_QUIET_END_MINUTE, DEFAULT_QUIET_END_MINUTE)
+
+    /** 角色级每天主动消息条数上限；0 = 不限。 */
+    fun proactiveDailyLimitOf(personalityJson: String): Int =
+        intOf(personalityJson, KEY_PROACTIVE_DAILY_LIMIT, 0)
 }

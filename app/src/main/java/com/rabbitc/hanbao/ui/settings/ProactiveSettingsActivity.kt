@@ -1,13 +1,10 @@
 package com.rabbitc.hanbao.ui.settings
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
@@ -33,9 +30,11 @@ import com.rabbitc.hanbao.ui.MetroInsets
 import kotlinx.coroutines.launch
 
 /**
- * 聊天设置页（系统设置入口）：聊天显示 + 主动消息 + 自定义性格标签目录。
+ * 聊天设置页（系统设置入口）：聊天显示 + 自定义性格标签目录。
  *
  * 类名沿用 ProactiveSettingsActivity 不改（清单、跳转都认它），只是页面职能扩到聊天设置。
+ * 主动消息已整体改为角色级能力（角色编辑页的"主动消息"卡配置，默认关闭），
+ * 本页不再有任何全局主动消息开关、免打扰时段或每日上限设置。
  * 五组性格标签卡和聊天全局开关同属一套全局偏好，
  * 不再单独占一个二级页；标签的编辑 / 删除仍走各自的独立编辑页，不增加本页层级。
  */
@@ -45,19 +44,8 @@ class ProactiveSettingsActivity : AppCompatActivity() {
     private val vm: SettingsViewModel by viewModels { SettingsViewModel.factory(this) }
     private val db by lazy { AppDatabase.get(this) }
 
-    private var proactiveEnabled = false
-    private var quietStart = 22
-    private var quietEnd = 8
-    private var hasNotifPermission = false
-
-    /** 恢复勾选状态时不把打开开关的提示误弹出来。 */
+    /** 恢复勾选状态时不把开关监听误触发成写库。 */
     private var restoringChatMoodSwitch = false
-
-    private val notifLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasNotifPermission = granted
-        binding.permissionWarning.isVisible = !granted
-        if (granted) vm.setProactive(true)
-    }
 
     /** 标签编辑页保存 / 删除后都回 OK，这里整页重铺，避免和缓存里的旧芯片对不上。 */
     private val traitEditor = registerForActivityResult(
@@ -81,48 +69,6 @@ class ProactiveSettingsActivity : AppCompatActivity() {
         MetroInsets.padHead(binding.headBar)
         binding.btnBack.setOnClickListener { finish() }
 
-        hasNotifPermission = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-
-        binding.proactiveSwitch.setOnCheckedChangeListener { _, checked ->
-            if (checked == proactiveEnabled) return@setOnCheckedChangeListener
-            if (checked) {
-                warnTokenUsage(
-                    title = "开启主动消息前请确认",
-                    message = "开启后，角色会在后台定时检查并主动找你。即使你没有在聊天，也可能持续调用模型、默默消耗 Token。\n\n请确认你接受这笔费用，再谨慎开启。",
-                    onConfirm = {
-                        if (!hasNotifPermission) {
-                            binding.proactiveSwitch.isChecked = false
-                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            vm.setProactive(true)
-                        }
-                    },
-                    onCancel = { binding.proactiveSwitch.isChecked = false },
-                )
-            } else {
-                vm.setProactive(false)
-            }
-        }
-
-        binding.idleSlider.addOnChangeListener { _, value, fromUser ->
-            val minutes = value.toInt()
-            binding.idleLabel.text = idleText(minutes)
-            if (fromUser) vm.setIdleMinutes(minutes)
-        }
-
-        binding.quietStartSlider.addOnChangeListener { _, value, fromUser ->
-            binding.quietStartLabel.text = "开始 ${value.toInt()}:00"
-            binding.quietLabel.text = "免打扰时段：${value.toInt()}:00 - $quietEnd:00"
-            if (fromUser) vm.setQuietStart(value.toInt())
-        }
-        binding.quietEndSlider.addOnChangeListener { _, value, fromUser ->
-            binding.quietEndLabel.text = "结束 ${value.toInt()}:00"
-            binding.quietLabel.text = "免打扰时段：$quietStart:00 - ${value.toInt()}:00"
-            if (fromUser) vm.setQuietEnd(value.toInt())
-        }
-
         bindDisplaySwitch(
             binding.showRelationKindSwitch,
             ChatDisplayPolicy.KEY_SHOW_RELATION_KIND,
@@ -136,24 +82,12 @@ class ProactiveSettingsActivity : AppCompatActivity() {
         // 不让 Ta 修改关系在角色设置里（仅陪伴类型有效）
         // 情绪系统、聊天摘要与减少关心频率固定全局启用、不可设置，不再读写旧开关键
         loadDisplaySettings()
-        // 心情卡显隐开关：只有用户主动打开时才弹确认框，取消则回滚开关，进本页不弹
+        // 心情卡显隐开关：直接生效，不弹确认（后续会接虚拟形象，交互保持轻量）
         binding.showChatMoodSwitch.isChecked = UserPrefs.showChatMood(this)
         binding.showChatMoodSwitch.setOnCheckedChangeListener { _, checked ->
             if (restoringChatMoodSwitch) return@setOnCheckedChangeListener
-            if (checked) {
-                warnTokenUsage(
-                    title = "打开心情显示前请确认",
-                    message = "此刻 Ta 的心情可不想直接给你查看，你是否需要使用读心术查看 Ta 的心情呢。",
-                    confirmText = "确定",
-                    onConfirm = { UserPrefs.setShowChatMood(this, true) },
-                    onCancel = { binding.showChatMoodSwitch.isChecked = false },
-                )
-            } else {
-                UserPrefs.setShowChatMood(this, false)
-            }
+            UserPrefs.setShowChatMood(this, checked)
         }
-
-        observe()
 
         // ---- 自定义性格标签（由 CustomTraitsActivity 并入本页） ----
         binding.addStyle.setOnClickListener { openAddTrait(CustomTraitCategory.STYLE) }
@@ -319,82 +253,4 @@ class ProactiveSettingsActivity : AppCompatActivity() {
         val kind: Boolean,
         val stripPunctuation: Boolean,
     )
-
-    /**
-     * 订阅 LiveData/StateFlow 的变化以刷新界面。
-     */
-    private fun observe() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    vm.proactiveEnabled.collect {
-                        proactiveEnabled = it
-                        binding.proactiveSwitch.isChecked = it
-                        binding.proactiveBox.isVisible = it
-                        binding.permissionWarning.isVisible = it && !hasNotifPermission
-                    }
-                }
-                launch {
-                    vm.idleMinutes.collect {
-                        binding.idleSlider.value = it.toFloat().coerceIn(15f, 2880f)
-                        binding.idleLabel.text = idleText(it)
-                    }
-                }
-                launch {
-                    vm.quietStart.collect {
-                        quietStart = it
-                        binding.quietStartSlider.value = it.toFloat().coerceIn(0f, 23f)
-                        binding.quietStartLabel.text = "开始 $it:00"
-                        binding.quietLabel.text = "免打扰时段：$it:00 - $quietEnd:00"
-                    }
-                }
-                launch {
-                    vm.quietEnd.collect {
-                        quietEnd = it
-                        binding.quietEndSlider.value = it.toFloat().coerceIn(0f, 23f)
-                        binding.quietEndLabel.text = "结束 $it:00"
-                        binding.quietLabel.text = "免打扰时段：$quietStart:00 - $it:00"
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * 二次确认框：主动消息与显示 Ta 的心情共用同一套样式（标题 + 说明 + 确定 / 取消）。
-     *
-     * 只在用户点确定后才落偏好；点取消由调用方把开关回滚，避免界面和状态不一致。
-     *
-     * @param title 标题
-     * @param message 消息
-     * @param confirmText 确定按钮文案，默认沿用主动消息的仍要开启
-     * @param onConfirm 确认回调
-     * @param onCancel 取消回调
-     */
-    private fun warnTokenUsage(
-        title: String,
-        message: String,
-        confirmText: String = "仍要开启",
-        onConfirm: () -> Unit,
-        onCancel: () -> Unit,
-    ) {
-        MaterialAlertDialogBuilder(this, R.style.Theme_Companion_Dialog)
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton(confirmText) { _, _ -> onConfirm() }
-            .setNegativeButton("取消") { _, _ -> onCancel() }
-            .show()
-    }
-
-    /**
-     * idle文本相关处理。
-     *
-     * @param minutes minutes
-     * @return String 类型结果
-     */
-    private fun idleText(minutes: Int): String = when {
-        minutes < 60 -> "安静 $minutes 分钟后主动发消息"
-        minutes % 60 == 0 -> "安静 ${minutes / 60} 小时后主动发消息"
-        else -> "安静 ${minutes / 60} 小时 ${minutes % 60} 分钟后主动发消息"
-    }
 }

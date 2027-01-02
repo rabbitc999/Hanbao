@@ -45,98 +45,21 @@
                     android:id="@+id/showRelationKindSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="显示 Ta 的关系" />
+                    android:text="聊天页显示关系" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/showChatMoodSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="显示 Ta 的心情" />
+                    android:text="设置页显示心情" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/stripTrailingPunctuationSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="去掉 Ta 发送消息的末尾标点" />
+                    android:text="去掉消息的末尾标点" />
 
-                <!-- 情绪系统、聊天摘要与减少关心频率固定全局启用、不可设置，这里只留显示与交互类开关 -->
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/proactiveSwitch"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="允许 Ta 主动发起消息" />
-
-                <LinearLayout
-                    android:id="@+id/proactiveBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:id="@+id/idleLabel"
-                        style="@style/QqMuted"
-                        android:layout_width="match_parent" />
-
-                    <com.google.android.material.slider.Slider
-                        android:id="@+id/idleSlider"
-                        style="@style/QqSlider"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:stepSize="15"
-                        android:valueFrom="15"
-                        android:valueTo="2880"
-                        app:labelBehavior="gone" />
-
-                    <TextView
-                        android:id="@+id/quietLabel"
-                        style="@style/QqMuted"
-                        android:layout_width="match_parent"
-                        android:paddingTop="@dimen/gap_4" />
-
-                    <TextView
-                        android:id="@+id/quietStartLabel"
-                        style="@style/QqMuted"
-                        android:layout_width="match_parent"
-                        android:paddingTop="@dimen/gap_6"
-                        android:text="开始 22:00" />
-
-                    <com.google.android.material.slider.Slider
-                        android:id="@+id/quietStartSlider"
-                        style="@style/QqSlider"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:stepSize="1"
-                        android:valueFrom="0"
-                        android:valueTo="23"
-                        app:labelBehavior="gone" />
-
-                    <TextView
-                        android:id="@+id/quietEndLabel"
-                        style="@style/QqMuted"
-                        android:layout_width="match_parent"
-                        android:paddingTop="@dimen/gap_2"
-                        android:text="结束 08:00" />
-
-                    <com.google.android.material.slider.Slider
-                        android:id="@+id/quietEndSlider"
-                        style="@style/QqSlider"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:stepSize="1"
-                        android:valueFrom="0"
-                        android:valueTo="23"
-                        app:labelBehavior="gone" />
-
-                    <TextView
-                        android:id="@+id/permissionWarning"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="尚未授予通知权限，主动消息不会提醒"
-                        android:textColor="@color/qq_danger"
-                        android:textSize="12sp"
-                        android:visibility="gone" />
-                </LinearLayout>
+                <!-- 主动消息已整体改为角色级能力（角色编辑页 → 主动消息设置），本页不再有全局开关 -->
             </LinearLayout>
 
             <!-- ===== 自定义性格标签：五组各一张卡，内置只读，自定义点芯片进编辑页 ===== -->

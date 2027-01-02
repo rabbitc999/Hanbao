@@ -474,6 +474,14 @@ suspend fun AppSettingsDao.setInt(key: String, value: Int) =
     put(AppSettingsEntity(key, value.toString()))
 
 /**
+ * 设置String。
+ * @param key 键名
+ * @param value 值
+ */
+suspend fun AppSettingsDao.setString(key: String, value: String) =
+    put(AppSettingsEntity(key, value))
+
+/**
  * 获取Long。
  * @param key 键名
  * @param default 默认值
