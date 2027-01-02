@@ -13,17 +13,23 @@ import java.net.UnknownHostException
 /**
  * 备份到电脑 / 从电脑加载的局域网客户端。
  *
- * 电脑端是 CLI 的 `hanbao-cli --sync` 服务（cli/src/backup.rs）；协议刻意做成一行文本头 + 原始字节，
+ * 电脑端是 CLI 的 `hanbao-cli --sync` 服务（HanbaoCli 的 backup.rs）；协议是一行文本头 + 原始字节，
  * 而不是 JSON 帧——备份文件可能有几百 MB，不能整个塞进一帧。
  *
- * 手机上只发/收已经由 [BackupManager] 加密好的 `.bak`：
- * 密码不上网，电脑端也不需要理解聊天数据。
+ * 手机上只发/收已经由 [BackupManager] 自动加密好的 `.bak`（format 2）：
+ * 不需要备份密码，密码不上网，电脑端也不需要备份密码或数据库密码、不需要理解聊天数据。
+ * 可选携带分发的 API KEY（`sk-hb-...`）：上传头为 `UPLOAD\t<KEY>\t<大小>\t<文件名>`、
+ * 下载头为 `DOWNLOAD\t<KEY>`，电脑端按 KEY 落到独立目录，不同 KEY 互不可见；
+ * 不携带时沿用旧协议，读写电脑端公共备份目录。
  */
 object PcBackupClient {
 
     // ---- 协议参数与结果 ----
     /** 与 Rust 服务默认端口保持一致。 */
     const val DEFAULT_PORT = 28302
+    /** 分发 API KEY 前缀，与 HanbaoCli 的 apikeys.rs 一致。 */
+    private const val API_KEY_PREFIX = "sk-hb-"
+    private const val MAX_API_KEY_CHARS = 256
     private const val CONNECT_TIMEOUT_MS = 5_000
     private const val IO_TIMEOUT_MS = 120_000
     private const val MAX_STATUS_CHARS = 8_192
@@ -40,17 +46,25 @@ object PcBackupClient {
 
     // ---- 上传与下载 ----
     /**
-     * 上传一份加密备份。
+     * 上传一份自动加密的备份。
      *
+     * `apiKey` 为空时走旧协议（电脑公共目录）；填写分发 KEY 时按 KEY 独立存储，不同 KEY 互不可见。
      * 成功时 [Result.fileName] 是电脑端实际保存的文件名（可能因重名加了序号）。
      * 网络/IO 异常收敛成 `ok=false`，UI 只负责展示 [Result.message]。
      */
-    fun upload(host: String, port: Int, file: File, timeoutMs: Int = IO_TIMEOUT_MS): Result {
+    fun upload(
+        host: String,
+        port: Int,
+        file: File,
+        apiKey: String = "",
+        timeoutMs: Int = IO_TIMEOUT_MS,
+    ): Result {
         if (host.isBlank()) return Result(false, "先填电脑 IP")
         if (port !in 1..65535) return Result(false, "端口不对")
         if (!file.isFile) return Result(false, "备份文件不存在")
         if (file.length() <= 0L) return Result(false, "备份文件是空的")
         if (file.length() > MAX_FILE_BYTES) return Result(false, "备份文件超过 4 GB")
+        val key = normalizeApiKey(apiKey) ?: return Result(false, API_KEY_INVALID_MESSAGE)
 
         return runCatching {
             Socket().use { socket ->
@@ -59,7 +73,12 @@ object PcBackupClient {
 
                 val out = BufferedOutputStream(socket.getOutputStream(), BUFFER_SIZE)
                 val name = safeUploadName(file.name)
-                out.write("UPLOAD\t${file.length()}\t$name\n".toByteArray(Charsets.UTF_8))
+                val header = if (key.isEmpty()) {
+                    "UPLOAD\t${file.length()}\t$name\n"
+                } else {
+                    "UPLOAD\t$key\t${file.length()}\t$name\n"
+                }
+                out.write(header.toByteArray(Charsets.UTF_8))
                 file.inputStream().use { input -> input.copyTo(out, BUFFER_SIZE) }
                 out.flush()
 
@@ -76,16 +95,19 @@ object PcBackupClient {
     /**
      * 下载电脑上最新的一份 `.bak`。
      *
+     * `apiKey` 为空时读公共目录；填写分发 KEY 时只读该 KEY 的独立目录。
      * 先写 `.part`，完整收到后再改名，避免把半截文件交给解密器。
      */
     fun download(
         host: String,
         port: Int,
         destination: File,
+        apiKey: String = "",
         timeoutMs: Int = IO_TIMEOUT_MS,
     ): Result {
         if (host.isBlank()) return Result(false, "先填电脑 IP")
         if (port !in 1..65535) return Result(false, "端口不对")
+        val key = normalizeApiKey(apiKey) ?: return Result(false, API_KEY_INVALID_MESSAGE)
 
         return runCatching {
             Socket().use { socket ->
@@ -93,7 +115,8 @@ object PcBackupClient {
                 socket.soTimeout = timeoutMs
 
                 val out = BufferedOutputStream(socket.getOutputStream(), BUFFER_SIZE)
-                out.write("DOWNLOAD\n".toByteArray(Charsets.UTF_8))
+                val command = if (key.isEmpty()) "DOWNLOAD\n" else "DOWNLOAD\t$key\n"
+                out.write(command.toByteArray(Charsets.UTF_8))
                 out.flush()
 
                 val header = readLine(socket.getInputStream())
@@ -182,6 +205,21 @@ object PcBackupClient {
         }.joinToString("")
         return name.ifBlank { "backup.bak" }
     }
+
+    // ---- 协议头参数校验 ----
+    /**
+     * 规范化请求头里的 API KEY：空表示走公共备份目录；
+     * 非空必须以 sk-hb- 开头且不含空白/控制字符/制表符，避免破坏行协议。
+     */
+    private fun normalizeApiKey(raw: String): String? {
+        val key = raw.trim()
+        if (key.isEmpty()) return ""
+        if (!key.startsWith(API_KEY_PREFIX) || key.length > MAX_API_KEY_CHARS) return null
+        if (key.any { it.isWhitespace() || it.isISOControl() }) return null
+        return key
+    }
+
+    private const val API_KEY_INVALID_MESSAGE = "API KEY 格式不对（应以 sk-hb- 开头，且不能包含空白）"
 
     // ---- 错误提示 ----
     /**

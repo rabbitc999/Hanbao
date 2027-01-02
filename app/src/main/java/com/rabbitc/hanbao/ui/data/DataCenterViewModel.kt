@@ -93,18 +93,34 @@ class DataCenterViewModel(private val db: AppDatabase, private val context: Cont
         preview
     }
 
-    /** 备份到电脑用的整包加密临时文件，内容和本地导出完全一致（全量、不含 AI 配置）。 */
-    suspend fun exportAllToFile(password: String): File = withContext(Dispatchers.IO) {
+    /**
+     * 备份到电脑用的自动加密整包临时文件（format 2）：全量导出但不需要备份密码，
+     * 内容和本地导出完全一致（不含 AI 配置）。电脑端只经手密文，也不需要密码。
+     */
+    suspend fun exportAutoToFile(): File = withContext(Dispatchers.IO) {
         // 电脑端服务按 .bak 后缀识别备份，内部临时文件与手动导出保持一致。
         val file = File(context.cacheDir, "pc_backup_${System.currentTimeMillis()}.bak")
         val traits = CustomTraitsStore.load(context)
         file.outputStream().use { out ->
-            manager.writeEncrypted(manager.collectEnvelope(traits), password, out)
+            manager.writeAutoEncrypted(manager.collectEnvelope(traits), out)
         }
         file
     }
 
-    /** 从电脑加载：电脑发来的临时文件也走同一条解密 / 预览 / 导入链路。 */
+    /** 判断从电脑加载的备份文件是否为自动加密格式（format 2），旧版密码备份仍走密码弹窗。 */
+    suspend fun isAutoBackupFile(file: File): Boolean = withContext(Dispatchers.IO) {
+        file.inputStream().use { manager.isAutoFormat(it) }
+    }
+
+    /** 从电脑加载：自动加密备份直接解密预览，不再询问备份密码。 */
+    suspend fun readPreviewAutoFromFile(file: File): ImportPreview = withContext(Dispatchers.IO) {
+        val envelope = file.inputStream().use { manager.readEncrypted(it, "") }
+        val preview = manager.preview(envelope)
+        importState.value = ImportState(envelope, preview)
+        preview
+    }
+
+    /** 从电脑加载（旧版密码加密备份）：走同一条解密 / 预览 / 导入链路。 */
     suspend fun readPreviewFromFile(file: File, password: String): ImportPreview = withContext(Dispatchers.IO) {
         val envelope = file.inputStream().use { manager.readEncrypted(it, password) }
         val preview = manager.preview(envelope)

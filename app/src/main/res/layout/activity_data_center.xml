@@ -129,14 +129,22 @@
 
                 <TextView
                     style="@style/QqFormLabel"
-                    android:text="备份密码" />
+                    android:text="备份加密" />
+                <TextView
+                    style="@style/QqMuted"
+                    android:layout_width="match_parent"
+                    android:text="备份前自动加密 .bak，无需备份密码；电脑端也不需要备份密码或数据库密码。" />
+
+                <TextView
+                    style="@style/QqFormLabel"
+                    android:text="API KEY（可选）" />
                 <EditText
-                    android:id="@+id/pcPasswordInput"
+                    android:id="@+id/pcApiKeyInput"
                     style="@style/QqInput"
                     android:layout_marginTop="@dimen/gap_8"
-                    android:hint="备份密码"
+                    android:hint="sk-hb- 开头，不填走公共备份"
                     android:importantForAutofill="no"
-                    android:inputType="textPassword"
+                    android:inputType="textVisiblePassword"
                     android:maxLines="1" />
 
                 <TextView

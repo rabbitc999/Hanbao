@@ -2,6 +2,7 @@ package com.rabbitc.hanbao.core.backup
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,6 +88,87 @@ class PcBackupClientTest {
         } finally {
             server.close()
             destination.delete()
+        }
+    }
+
+    @Test
+    fun `upload with api key carries key in header`() {
+        val source = File.createTempFile("pc-backup-key-", ".bak")
+        source.writeBytes(ByteArray(128) { it.toByte() })
+        val header = AtomicReference<String>()
+        val received = AtomicReference<ByteArray>()
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        // 模拟 Rust 服务端按 KEY 独立存储：UPLOAD\t<KEY>\t<size>\t<name>。
+        val worker = thread(isDaemon = true) {
+            server.accept().use { socket ->
+                val input = socket.getInputStream()
+                val line = readLine(input)
+                header.set(line)
+                val parts = line.split('\t')
+                val size = parts[2].toLong()
+                received.set(readExactly(input, size))
+                socket.getOutputStream().apply {
+                    write("OK\t${source.name}\n".toByteArray())
+                    flush()
+                }
+            }
+        }
+        try {
+            val result = PcBackupClient.upload("127.0.0.1", server.localPort, source, " sk-hb-testkey ")
+            worker.join(5_000)
+            assertTrue(result.ok)
+            assertEquals("UPLOAD\tsk-hb-testkey\t${source.length()}\t${source.name}", header.get())
+            assertArrayEquals(source.readBytes(), received.get())
+        } finally {
+            server.close()
+            source.delete()
+        }
+    }
+
+    @Test
+    fun `download with api key requests key scoped backup`() {
+        val payload = ByteArray(256) { (it * 7).toByte() }
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val destination = File.createTempFile("pc-load-key-", ".bak")
+        destination.delete()
+        val worker = thread(isDaemon = true) {
+            server.accept().use { socket ->
+                val input = socket.getInputStream()
+                assertEquals("DOWNLOAD\tsk-hb-testkey", readLine(input))
+                socket.getOutputStream().apply {
+                    write("OK\t${payload.size}\tremote.bak\n".toByteArray())
+                    write(payload)
+                    flush()
+                }
+            }
+        }
+        try {
+            val result = PcBackupClient.download("127.0.0.1", server.localPort, destination, "sk-hb-testkey")
+            worker.join(5_000)
+            assertTrue(result.ok)
+            assertNotNull(result.file)
+            assertArrayEquals(payload, destination.readBytes())
+        } finally {
+            server.close()
+            destination.delete()
+        }
+    }
+
+    @Test
+    fun `invalid api key is rejected before connecting`() {
+        val source = File.createTempFile("pc-backup-bad-", ".bak")
+        source.writeBytes(byteArrayOf(1, 2, 3))
+        try {
+            val upload = PcBackupClient.upload("127.0.0.1", 1, source, "not-a-key")
+            assertFalse(upload.ok)
+            assertTrue(upload.message.contains("API KEY"))
+            val bad = PcBackupClient.download(
+                "127.0.0.1", 1, File(source.path + ".out"), "sk-hb-bad\tkey",
+            )
+            assertFalse(bad.ok)
+            assertTrue(bad.message.contains("API KEY"))
+        } finally {
+            source.delete()
         }
     }
 

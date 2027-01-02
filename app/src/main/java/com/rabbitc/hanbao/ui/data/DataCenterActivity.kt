@@ -105,7 +105,7 @@ class DataCenterActivity : AppCompatActivity() {
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            // 备份密码、电脑地址与端口都在本页表单里，底部要同时避让导航栏与输入法。
+            // 本地导出密码、电脑地址、端口与可选 API KEY 都在本页表单里，底部要同时避让导航栏与输入法。
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             v.setPadding(bars.left, 0, bars.right, maxOf(bars.bottom, ime))
             insets
@@ -196,26 +196,23 @@ class DataCenterActivity : AppCompatActivity() {
     }
 
     /**
-     * 备份到电脑：直接生成一份全部角色 + 全部会话 / 消息的加密临时包，
-     * 再走 TCP 发给电脑。密码只用于本地加密，不进入网络协议。
+     * 备份到电脑：直接生成一份全部角色 + 全部会话 / 消息的自动加密临时包（format 2），
+     * 再走 TCP 发给电脑。手机自动加密，不需要备份密码；电脑端也不需要备份密码或数据库密码。
+     * 电脑备份卡里的 API KEY 可选：填了按 KEY 独立存储，不填走公共备份目录。
      */
     private fun backupToPc() {
         val target = pcTarget() ?: return
-        val password = binding.pcPasswordInput.text.toString()
-        if (password.length < 6) {
-            toast("先填电脑备份密码（至少 6 位）")
-            return
-        }
+        val apiKey = binding.pcApiKeyInput.text?.toString()?.trim().orEmpty()
         val (host, port) = target
         vm.launch {
             var temp: File? = null
             try {
                 vm.ui.value = vm.ui.value.copy(message = "正在生成全部数据备份…", isError = false)
-                val file = vm.exportAllToFile(password)
+                val file = vm.exportAutoToFile()
                 temp = file
                 vm.ui.value = vm.ui.value.copy(message = "正在发送到电脑…", isError = false)
                 val result = withContext(Dispatchers.IO) {
-                    PcBackupClient.upload(host, port, file)
+                    PcBackupClient.upload(host, port, file, apiKey)
                 }
                 if (!result.ok) {
                     vm.ui.value = DataCenterViewModel.UiState(message = result.message, isError = true)
@@ -238,9 +235,14 @@ class DataCenterActivity : AppCompatActivity() {
         }
     }
 
-    /** 从电脑加载：下载最新一份，再复用本地导入的密码解密 / 预览 / 策略选择。 */
+    /**
+     * 从电脑加载：下载最新一份；自动加密备份（format 2）直接解密进入预览，
+     * 旧版用备份密码加密的电脑备份仍弹密码框兼容。
+     */
     private fun loadFromPc() {
-        val (host, port) = pcTarget() ?: return
+        val target = pcTarget() ?: return
+        val apiKey = binding.pcApiKeyInput.text?.toString()?.trim().orEmpty()
+        val (host, port) = target
         vm.launch {
             var temp: File? = null
             try {
@@ -248,21 +250,36 @@ class DataCenterActivity : AppCompatActivity() {
                 val destination = File(cacheDir, "pc_load_${System.currentTimeMillis()}.bak")
                 temp = destination
                 val result = withContext(Dispatchers.IO) {
-                    PcBackupClient.download(host, port, destination)
+                    PcBackupClient.download(host, port, destination, apiKey)
                 }
                 if (!result.ok) {
                     vm.ui.value = DataCenterViewModel.UiState(message = result.message, isError = true)
                     return@launch
                 }
                 val file = result.file ?: destination
-                temp = null // 文件交给密码弹窗，取消 / 解密成功时由它清理
+                temp = null // 文件交给自动解密或旧版密码弹窗处理，各自负责清理
                 vm.ui.value = DataCenterViewModel.UiState()
                 Toast.makeText(
                     this@DataCenterActivity,
                     "已从电脑加载：${result.fileName}",
                     Toast.LENGTH_LONG,
                 ).show()
-                askPasswordForFile(file)
+                if (vm.isAutoBackupFile(file)) {
+                    try {
+                        val preview = vm.readPreviewAutoFromFile(file)
+                        file.delete()
+                        previewLauncher.launch(BackupPreviewActivity.intent(this@DataCenterActivity, preview))
+                    } catch (e: Exception) {
+                        file.delete()
+                        resetImport()
+                        vm.ui.value = DataCenterViewModel.UiState(
+                            message = "读取失败：${e.message}",
+                            isError = true,
+                        )
+                    }
+                } else {
+                    askPasswordForFile(file)
+                }
             } catch (e: Exception) {
                 vm.ui.value = DataCenterViewModel.UiState(
                     message = "从电脑加载失败：${e.message}",
@@ -275,7 +292,8 @@ class DataCenterActivity : AppCompatActivity() {
     }
 
     /**
-     * 弹出密码输入框，校验后继续导入。
+     * 弹出密码输入框，解密旧版用备份密码加密的电脑备份。
+     * 新电脑备份已自动加密，无需走这里。
      *
      * @param file file
      */

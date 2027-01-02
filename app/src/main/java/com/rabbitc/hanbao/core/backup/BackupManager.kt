@@ -20,11 +20,11 @@ import javax.crypto.spec.SecretKeySpec
  * `.bak` 加密导出导入。
  *
  * 文件布局：magic(4B "AIBK") + format(1B) + salt(16B) + iv(12B) + AES-GCM 密文(JSON 信封)。
- * 密钥由用户密码经 PBKDF2-HmacSHA256（150k 迭代）派生；API Key 不包含在备份中。
+ * format = 1 为手动密码导出（本地备份），密钥由用户密码经 PBKDF2-HmacSHA256（150k 迭代）派生；
+ * format = 2 为电脑备份自动加密，使用内置密钥派生的 AES 密钥，手机端与电脑端都不需要备份密码。
+ * API Key 不包含在备份中。
  */
 class BackupManager(private val db: AppDatabase, private val appVersion: String = "0.2.0") {
-
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     // ---------- 导出 ----------
 
@@ -64,57 +64,23 @@ class BackupManager(private val db: AppDatabase, private val appVersion: String 
         )
     }
 
-    /** 加密写出，返回写入字节数。 */
-    fun writeEncrypted(envelope: BackupEnvelope, password: String, output: OutputStream): Long {
-        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        val key = deriveKey(password, salt)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key)
-        val iv = cipher.iv
-        val plain = json.encodeToString(BackupEnvelope.serializer(), envelope).toByteArray(Charsets.UTF_8)
-        val cipherText = cipher.doFinal(plain)
+    /** 加密写出（本地导出，使用用户备份密码，format 1），返回写入字节数。 */
+    fun writeEncrypted(envelope: BackupEnvelope, password: String, output: OutputStream): Long =
+        encryptBackup(envelope, password, FORMAT_VERSION, output)
 
-        output.use {
-            it.write(MAGIC.toByteArray(Charsets.US_ASCII))
-            it.write(FORMAT_VERSION)
-            it.write(salt)
-            it.write(iv)
-            it.write(cipherText)
-            it.flush()
-        }
-        return (4 + 1 + salt.size + iv.size + cipherText.size).toLong()
-    }
+    /**
+     * 自动加密写出（电脑备份用，format 2）。
+     * 使用内置密钥派生 AES 密钥，不需要用户输入备份密码；电脑端只经手密文，也不需要密码。
+     */
+    fun writeAutoEncrypted(envelope: BackupEnvelope, output: OutputStream): Long =
+        encryptAutoBackup(envelope, output)
 
-    // ---------- 解析 ----------
+    /** 读取并解密备份流。format 2 自动使用内置密钥（忽略 password），format 1 使用用户密码。 */
+    fun readEncrypted(input: InputStream, password: String): BackupEnvelope =
+        decryptBackup(input, password)
 
-    /** 读取并解密备份流。密码错误抛 [BackupException]。 */
-    fun readEncrypted(input: InputStream, password: String): BackupEnvelope {
-        input.use {
-            val magic = ByteArray(4)
-            if (readFully(it, magic) != 4 || magic.toString(Charsets.US_ASCII) != MAGIC) {
-                throw BackupException("不是有效的 .bak 文件")
-            }
-            val format = it.read()
-            if (format != FORMAT_VERSION) throw BackupException("不支持的备份格式版本：$format")
-            val salt = ByteArray(16)
-            val iv = ByteArray(12)
-            if (readFully(it, salt) != 16 || readFully(it, iv) != 12) {
-                throw BackupException("备份文件不完整")
-            }
-            val cipherText = it.readBytes()
-            if (cipherText.isEmpty()) throw BackupException("备份文件不完整")
-            val key = deriveKey(password, salt)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-            val plain = try {
-                cipher.doFinal(cipherText)
-            } catch (e: Exception) {
-                throw BackupException("解密失败：密码错误或文件损坏", e)
-            }
-            return runCatching { json.decodeFromString(BackupEnvelope.serializer(), String(plain, Charsets.UTF_8)) }
-                .getOrElse { throw BackupException("备份内容解析失败：${it.message}", it) }
-        }
-    }
+    /** 只读文件头判断是否为自动加密格式（format 2）；不消费后续密文，调用方负责关闭流。 */
+    fun isAutoFormat(input: InputStream): Boolean = isAutoFormatBackup(input)
 
     /** 生成导入预览（数量与冲突项）。 */
     suspend fun preview(envelope: BackupEnvelope): ImportPreview {
@@ -298,8 +264,86 @@ class BackupManager(private val db: AppDatabase, private val appVersion: String 
 
     companion object {
         const val MAGIC = "AIBK"
+        /** 手动密码导出格式（本地备份，需输入备份密码）。 */
         const val FORMAT_VERSION = 1
+        /** 电脑备份自动加密格式（内置密钥，无需备份密码）。 */
+        const val AUTO_FORMAT_VERSION = 2
+        /** 电脑备份自动加密使用的内置口令，经 PBKDF2 派生 AES 密钥。 */
+        private const val AUTO_PASSWORD = "hanbao-pc-auto-backup-v1"
         private const val PBKDF2_ITERATIONS = 150_000
+        private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+        /** 按指定格式版本与口令派生密钥并加密写出（纯 JVM 可单测），返回写入字节数。 */
+        fun encryptBackup(
+            envelope: BackupEnvelope,
+            password: String,
+            formatVersion: Int,
+            output: OutputStream,
+        ): Long {
+            val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            val key = deriveKey(password, salt)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val iv = cipher.iv
+            val plain = json.encodeToString(BackupEnvelope.serializer(), envelope).toByteArray(Charsets.UTF_8)
+            val cipherText = cipher.doFinal(plain)
+
+            output.use {
+                it.write(MAGIC.toByteArray(Charsets.US_ASCII))
+                it.write(formatVersion)
+                it.write(salt)
+                it.write(iv)
+                it.write(cipherText)
+                it.flush()
+            }
+            return (4 + 1 + salt.size + iv.size + cipherText.size).toLong()
+        }
+
+        /** 自动加密写出（纯 JVM 可单测）：format 2 + 内置密钥，无需备份密码。 */
+        fun encryptAutoBackup(envelope: BackupEnvelope, output: OutputStream): Long =
+            encryptBackup(envelope, AUTO_PASSWORD, AUTO_FORMAT_VERSION, output)
+
+        /** 读取并解密备份流（纯 JVM 可单测）：format 2 用内置密钥，format 1 用用户密码。 */
+        fun decryptBackup(input: InputStream, password: String): BackupEnvelope {
+            input.use {
+                val magic = ByteArray(4)
+                if (readFully(it, magic) != 4 || magic.toString(Charsets.US_ASCII) != MAGIC) {
+                    throw BackupException("不是有效的 .bak 文件")
+                }
+                val format = it.read()
+                val auto = when (format) {
+                    FORMAT_VERSION -> false
+                    AUTO_FORMAT_VERSION -> true
+                    else -> throw BackupException("不支持的备份格式版本：$format")
+                }
+                val salt = ByteArray(16)
+                val iv = ByteArray(12)
+                if (readFully(it, salt) != 16 || readFully(it, iv) != 12) {
+                    throw BackupException("备份文件不完整")
+                }
+                val cipherText = it.readBytes()
+                if (cipherText.isEmpty()) throw BackupException("备份文件不完整")
+                val key = deriveKey(if (auto) AUTO_PASSWORD else password, salt)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+                val plain = try {
+                    cipher.doFinal(cipherText)
+                } catch (e: Exception) {
+                    throw BackupException("解密失败：密码错误或文件损坏", e)
+                }
+                return runCatching { json.decodeFromString(BackupEnvelope.serializer(), String(plain, Charsets.UTF_8)) }
+                    .getOrElse { throw BackupException("备份内容解析失败：${it.message}", it) }
+            }
+        }
+
+        /** 只读取文件头判断是否自动加密格式（format 2），不读取密文；调用方负责关闭流。 */
+        fun isAutoFormatBackup(input: InputStream): Boolean {
+            val magic = ByteArray(4)
+            if (readFully(input, magic) != 4 || magic.toString(Charsets.US_ASCII) != MAGIC) {
+                return false
+            }
+            return input.read() == AUTO_FORMAT_VERSION
+        }
 
         /**
          * 用 PBKDF2 把用户密码派生为 256 位 AES 密钥。
