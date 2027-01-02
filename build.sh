@@ -271,7 +271,7 @@ with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as archive:
     for p in loose:
         add(archive, p, p.name)
     add(archive, dist / "SHA256SUMS.txt", "SHA256SUMS.txt")
-    for rel in ("README.md", "LEGAL.md", "LICENSE"):
+    for rel in ("README.md", "LEGAL.md", "LICENSE", "LICENSE.GPL"):
         add(archive, root / rel, rel)
 print(f"已产出：{bundle}")
 print(f"已产出：{dist / 'SHA256SUMS.txt'}")

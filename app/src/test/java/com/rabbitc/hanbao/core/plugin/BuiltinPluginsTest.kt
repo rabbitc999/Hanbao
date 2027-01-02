@@ -68,7 +68,7 @@ class BuiltinPluginsTest {
             assertEquals("$id 的 optional 标记不符合默认包口径", id in optionalIds, manifest.optional)
             assertTrue("$id needs author", manifest.author.isNotBlank())
             assertTrue("$id needs authorId", manifest.authorId.isNotBlank())
-            assertEquals("$id license", "MIT", manifest.license)
+            assertEquals("$id license", "LGPL-3.0-only", manifest.license)
             assertTrue(File(dir, manifest.entry).isFile)
             // 技能文档组：每一项都必须是包内真实存在的文件，避免 load_skill 时静默缺失。
             manifest.skill.forEach { name -> assertTrue("$id missing skill file $name", File(dir, name).isFile) }

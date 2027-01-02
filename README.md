@@ -71,8 +71,8 @@ python tools/test_lua_stack.py plugins          # Lua 插件冒烟（lua54 解�
 
 联网只发生在调用你配置的 AI 接口、局域网分享与电脑中转站（同一 Wi-Fi）、GitHub 版本检查（可关）以及下载可选的本地语音识别与本地语音合成模型（下载源见 [项目口径说明](doc/08-项目口径说明.md)）的时候。换机用 `.bak` 手动导，API Key 要重填。
 
-## 许可证
+## 开源许可
 
-本项目以 [MIT License](LICENSE) 发布，可自由使用、修改与再分发，但请保留版权与许可声明。
+本项目以 GNU 宽通用公共许可证第 3 版（LGPL-3.0）发布，可自由使用、修改与再分发；分发修改版时须以同一许可开源并保留版权与许可声明。完整条款见 [LICENSE](LICENSE)，其中援引的 GPL-3.0 全文随附于 [LICENSE.GPL](LICENSE.GPL)。主仓内置插件随 App 以 LGPL-3.0 授权；构建期注入的附加插件仓库按其各自许可。
 
-Lua 引擎由 [mlua](https://github.com/mlua-rs/mlua)（vendored Lua 5.4）提供，作为 Rust 依赖引入，遵循其自身许可；Lua 解析器、虚拟机原始代码版权归 Lua.org、PUC-Rio 所有。
+Lua 引擎由 [mlua](https://github.com/mlua-rs/mlua)（vendored Lua 5.4）提供，作为 Rust 依赖引入，按 MIT 许可分发；Lua 解析器、虚拟机原始代码版权归 Lua.org、PUC-Rio 所有。

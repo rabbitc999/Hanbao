@@ -240,7 +240,7 @@ try {
             [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $f.FullName, $f.Name)
         }
         [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $sumsFile, 'SHA256SUMS.txt')
-        foreach ($rel in @('README.md', 'LEGAL.md', 'LICENSE')) {
+        foreach ($rel in @('README.md', 'LEGAL.md', 'LICENSE', 'LICENSE.GPL')) {
             $src = Join-Path $root $rel
             if (Test-Path -LiteralPath $src) {
                 [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $src, ($rel -replace '\\', '/'))

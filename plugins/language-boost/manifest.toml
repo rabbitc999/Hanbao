@@ -12,7 +12,7 @@ authorId = "rabbitc"
 # 语义化版本，用于依赖比较与升级提示
 version = "2.0.0"
 # 许可证名或 SPDX 标识（如 MIT、Apache-2.0），空串表示未声明
-license = "MIT"
+license = "LGPL-3.0-only"
 
 # 插件协议版本（当前宿主为 1）
 apiVersion = 1
