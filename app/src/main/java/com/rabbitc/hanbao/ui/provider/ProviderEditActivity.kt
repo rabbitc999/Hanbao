@@ -47,7 +47,7 @@ class ProviderEditActivity : AppCompatActivity() {
     }
     private var existing: AiProviderEntity? = null
     private var presetChips: List<Chip> = emptyList()
-    /** 是否处于中转站模式：地址与模型由用户自行填写，不校验地址准不准，也不参与预设地址匹配。 */
+    /** 是否处于憨包中转站模式：地址与模型由用户自行填写，不校验地址准不准，也不参与预设地址匹配。 */
     private var relayMode: Boolean = false
 
     // ---- 自动保存状态 ----
@@ -105,7 +105,7 @@ class ProviderEditActivity : AppCompatActivity() {
         autoSave.watch(
             binding.nameInput, binding.baseUrlInput, binding.modelInput, binding.apiKeyInput,
         )
-        // Base URL 一旦改得不在预设清单里，就自动把预设芯片切到其他；中转站模式不校验地址，保持中转站
+        // Base URL 一旦改得不在预设清单里，就自动把预设芯片切到其他；憨包中转站模式不校验地址，保持憨包中转站
         binding.baseUrlInput.doAfterTextChanged { editable ->
             if (!loading && !relayMode) {
                 syncPresetByBaseUrl(editable?.toString().orEmpty())
@@ -193,9 +193,9 @@ class ProviderEditActivity : AppCompatActivity() {
     }
 
     /**
-     * 切到中转站模式：地址与模型留给用户按中转站实际填写，App 不校验填得准不准。
-     * 从其它预设切过来时先清空官方地址与模型，避免带着官方地址误存成中转站；
-     * 名称是预设名或兜底名时改成中转站，用户自己起的名字保留。
+     * 切到憨包中转站模式：地址与模型留给用户按中转站实际填写，App 不校验填得准不准。
+     * 从其它预设切过来时先清空官方地址与模型，避免带着官方地址误存成中转站模式；
+     * 名称是预设名或兜底名时改成憨包中转站，用户自己起的名字保留。
      */
     private fun selectRelayMode() {
         val fromOtherMode = !relayMode
@@ -209,7 +209,7 @@ class ProviderEditActivity : AppCompatActivity() {
             // 中转站默认带语音识别与语音合成，开关仍可手动关掉
             binding.speechRecognitionCheck.isChecked = true
             binding.speechSynthesisCheck.isChecked = true
-            toast("已切到中转站模式，地址与模型请按中转站实际填写")
+            toast("已切到憨包中转站模式，地址与模型请按中转站实际填写")
         }
     }
 
@@ -263,7 +263,7 @@ class ProviderEditActivity : AppCompatActivity() {
         val tokens = (item?.maxOutputTokens ?: 2048).coerceIn(TOKENS_MIN, TOKENS_MAX).let { (it / TOKENS_STEP) * TOKENS_STEP }
         binding.tokensSlider.value = tokens.toFloat()
         binding.tokensLabel.text = formatTokens(tokens)
-        // 回填后按模式与 Base URL 决定高亮哪颗预设芯片；中转站模式固定选中转站
+        // 回填后按模式与 Base URL 决定高亮哪颗预设芯片；憨包中转站模式固定选憨包中转站
         if (relayMode) {
             selectPresetChip(ProviderPresets.RELAY_NAME)
         } else {

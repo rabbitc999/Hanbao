@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 /**
  * 憨包中转站自动检测。
  *
- * 任何 http / https 地址只要满足 [ProviderCapabilityBridge.relayRoot] 的格式要求都按「可能是中转站」处理，
+ * 任何 http / https 地址只要满足 [ProviderCapabilityBridge.relayRoot] 的格式要求都按“可能是中转站”处理，
  * 不再限定局域网私有网段或 localhost；真正判定靠带 Bearer token 探测 `GET {root}/relay/status`，
  * 返回 200 且响应为 `data.ok = true` 加 `llm` / `asr` / `tts` 三段对象的形状才认定为中转站。
  *

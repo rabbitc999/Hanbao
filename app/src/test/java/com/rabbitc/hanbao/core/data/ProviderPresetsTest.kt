@@ -63,6 +63,7 @@ class ProviderPresetsTest {
         assertTrue(ProviderPresets.relay.baseUrl.isEmpty())
         assertTrue(ProviderPresets.relay.defaultModel.isEmpty())
         assertEquals("RELAY", ProviderPresets.RELAY_PROTOCOL)
+        assertEquals("憨包中转站", ProviderPresets.RELAY_NAME)
 
         assertTrue(ProviderPresets.isBuiltInChoiceName(""))
         assertTrue(ProviderPresets.isBuiltInChoiceName("DeepSeek"))
