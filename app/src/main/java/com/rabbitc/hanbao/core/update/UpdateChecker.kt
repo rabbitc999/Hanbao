@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * 检查 GitHub 上的发行版，有新版本时提示用户去 GitHub 页面下载安装。
  *
- * 这个应用不上架商店，装完就定格是最实际的问题：作者修了 bug、加了角色功能，
+ * APK 只在 GitHub Releases 分发，装完就定格是最实际的问题：作者修了 bug、加了角色功能，
  * 拿到 APK 的人不会知道。这里用 GitHub 的 releases 接口补上这一环。
  *
  * 边界（与本地优先、不统计用户一致）：
