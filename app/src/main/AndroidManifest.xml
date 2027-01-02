@@ -97,6 +97,12 @@
             android:exported="false"
             android:screenOrientation="portrait" />
 
+        <!-- 从中转站加载备份前选择要加载的备份：列表回传文件名给数据中心下载 -->
+        <activity
+            android:name=".ui.data.RelayBackupPickerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
         <!-- 设置（一级页）与伙伴能力（设置的下一层）都是独立 Activity -->
         <activity
             android:name=".ui.settings.SettingsActivity"

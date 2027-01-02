@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 中转站备份列表的一项：备份文件名 + 大小与修改时间，点击即加载这一份。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/QqCard"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground">
+
+    <TextView
+        android:id="@+id/backupName"
+        style="@style/QqSectionTitle"
+        android:layout_width="match_parent"
+        android:layout_marginBottom="0dp"
+        android:ellipsize="end"
+        android:maxLines="1" />
+
+    <TextView
+        android:id="@+id/backupMeta"
+        style="@style/QqMuted"
+        android:layout_width="match_parent"
+        android:paddingTop="@dimen/gap_4" />
+</LinearLayout>

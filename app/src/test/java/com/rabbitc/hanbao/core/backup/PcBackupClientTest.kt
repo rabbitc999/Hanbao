@@ -14,13 +14,24 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /**
- * 电脑备份协议的本机回环测试。
+ * 中转站备份协议的本机回环测试。
  *
  * 不起 Android、不连真机，用 [ServerSocket] 模拟 Rust 服务端，锁住两件事：
  * 1. 上传头发的是 `UPLOAD\t<size>\t<name>`，文件字节原样到达；
  * 2. 下载按 `OK\t<size>\t<name>` 后完整收字节，并落到指定临时文件。
  */
 class PcBackupClientTest {
+
+    @Test
+    fun `host is taken from relay service base url`() {
+        assertEquals("192.168.1.5", PcBackupClient.hostOf("http://192.168.1.5:8895/v1"))
+        assertEquals("relay.example.com", PcBackupClient.hostOf(" https://relay.example.com/v1 "))
+        assertEquals("192.168.1.7", PcBackupClient.hostOf("192.168.1.7:8895"))
+        assertEquals("::1", PcBackupClient.hostOf("http://[::1]:8895/v1"))
+        assertTrue(PcBackupClient.hostOf("") == null)
+        assertTrue(PcBackupClient.hostOf("   ") == null)
+        assertTrue(PcBackupClient.hostOf("http://") == null)
+    }
 
     @Test
     fun `upload sends line header and exact bytes`() {
@@ -152,6 +163,79 @@ class PcBackupClientTest {
             server.close()
             destination.delete()
         }
+    }
+
+    @Test
+    fun `list reads key scoped backup entries`() {
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val worker = thread(isDaemon = true) {
+            server.accept().use { socket ->
+                val input = socket.getInputStream()
+                assertEquals("LIST\tsk-hb-testkey", readLine(input))
+                socket.getOutputStream().apply {
+                    write(
+                        (
+                            "OK\t2\n" +
+                                "newer.bak\t4096\t1700000200\n" +
+                                "older.bak\t1024\t1700000100\n"
+                            ).toByteArray()
+                    )
+                    flush()
+                }
+            }
+        }
+        try {
+            val result = PcBackupClient.list("127.0.0.1", server.localPort, "sk-hb-testkey")
+            worker.join(5_000)
+            assertTrue(result.ok)
+            assertEquals(2, result.entries.size)
+            assertEquals("newer.bak", result.entries[0].name)
+            assertEquals(4096L, result.entries[0].size)
+            assertEquals(1700000200L, result.entries[0].modifiedEpochSecs)
+            assertEquals("older.bak", result.entries[1].name)
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `download with file name requests that backup`() {
+        val payload = ByteArray(300) { (it * 11).toByte() }
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val destination = File.createTempFile("pc-load-named-", ".bak")
+        destination.delete()
+        val worker = thread(isDaemon = true) {
+            server.accept().use { socket ->
+                val input = socket.getInputStream()
+                assertEquals("DOWNLOAD\tsk-hb-testkey\told.bak", readLine(input))
+                socket.getOutputStream().apply {
+                    write("OK\t${payload.size}\told.bak\n".toByteArray())
+                    write(payload)
+                    flush()
+                }
+            }
+        }
+        try {
+            val result = PcBackupClient.download(
+                "127.0.0.1", server.localPort, destination, "sk-hb-testkey", "old.bak",
+            )
+            worker.join(5_000)
+            assertTrue(result.ok)
+            assertEquals("old.bak", result.fileName)
+            assertArrayEquals(payload, destination.readBytes())
+        } finally {
+            server.close()
+            destination.delete()
+        }
+    }
+
+    @Test
+    fun `invalid file name is rejected before connecting`() {
+        val bad = PcBackupClient.download(
+            "127.0.0.1", 1, File("unused.bak"), "sk-hb-testkey", "../old.bak",
+        )
+        assertFalse(bad.ok)
+        assertTrue(bad.message.contains("文件名"))
     }
 
     @Test

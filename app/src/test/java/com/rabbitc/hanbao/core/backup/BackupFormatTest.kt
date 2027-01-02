@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 
-/** 备份格式版本：本地手动密码（format 1）与电脑备份自动加密（format 2）。 */
+/** 备份格式版本：本地手动密码（format 1）与中转站备份自动加密（format 2）。 */
 class BackupFormatTest {
 
     private fun sample() = BackupEnvelope(

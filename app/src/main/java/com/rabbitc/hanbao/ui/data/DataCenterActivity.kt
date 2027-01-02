@@ -23,6 +23,7 @@ import com.rabbitc.hanbao.R
 import com.rabbitc.hanbao.core.theme.ThemeStyle
 import com.rabbitc.hanbao.core.backup.ImportStrategy
 import com.rabbitc.hanbao.core.backup.PcBackupClient
+import com.rabbitc.hanbao.core.data.db.AiProviderEntity
 import com.rabbitc.hanbao.databinding.DialogPasswordBinding
 import com.rabbitc.hanbao.databinding.ActivityDataCenterBinding
 import com.rabbitc.hanbao.ui.MetroInsets
@@ -43,8 +44,12 @@ class DataCenterActivity : AppCompatActivity() {
 
     private val vm: DataCenterViewModel by viewModels { DataCenterViewModel.factory(this) }
 
-    /** 电脑备份地址记住上次用的，换 Wi-Fi 后只改 IP 即可。 */
+    /** 中转站备份端口与所选憨包中转站服务记住上次用的，换 Wi-Fi 后不用重选。 */
     private val pcPrefs by lazy { getSharedPreferences("local_ui", MODE_PRIVATE) }
+
+    /** 可选的憨包中转站服务列表与当前选中的那一个；备份地址与 API KEY 都取自所选服务。 */
+    private var relayServices: List<AiProviderEntity> = emptyList()
+    private var selectedService: AiProviderEntity? = null
 
     private val exportLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -88,6 +93,16 @@ class DataCenterActivity : AppCompatActivity() {
         }
     }
 
+    /** 中转站备份选择页回传选中的文件名；取消则什么都不做。 */
+    private val backupPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+        val fileName = result.data?.getStringExtra(RelayBackupPickerActivity.EXTRA_FILE_NAME).orEmpty()
+        if (fileName.isBlank()) return@registerForActivityResult
+        loadBackupFromRelay(fileName)
+    }
+
     /**
      * 初始化页面：设置主题、加载布局、绑定视图与监听器。
      * 主题必须在 inflate 前套用，否则 ?attr/ 颜色会定型错误。
@@ -105,7 +120,7 @@ class DataCenterActivity : AppCompatActivity() {
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            // 本地导出密码、电脑地址、端口与可选 API KEY 都在本页表单里，底部要同时避让导航栏与输入法。
+            // 本地导出密码与中转站备份端口都在本页表单里，底部要同时避让导航栏与输入法。
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             v.setPadding(bars.left, 0, bars.right, maxOf(bars.bottom, ime))
             insets
@@ -119,20 +134,68 @@ class DataCenterActivity : AppCompatActivity() {
             binding.btnExport.isEnabled = (it?.length ?: 0) >= 6
         }
 
-        val savedHost = pcPrefs.getString(KEY_PC_HOST, "").orEmpty()
-        if (isLocalOnlyHost(savedHost)) {
-            // 早期测试留下的 127.0.0.1 不是电脑地址，别让它一直回填。
-            pcPrefs.edit().remove(KEY_PC_HOST).apply()
-        } else {
-            binding.pcHostInput.setText(savedHost)
-        }
+        // 旧版本手填的电脑地址已废弃，地址改由所选憨包中转站服务的 Base URL 推导
+        pcPrefs.edit().remove(KEY_PC_HOST_LEGACY).apply()
         binding.pcPortInput.setText(
             pcPrefs.getInt(KEY_PC_PORT, PcBackupClient.DEFAULT_PORT).toString(),
         )
+        binding.pcPortInput.doAfterTextChanged { renderPcService() }
+        binding.btnChoosePcService.setOnClickListener { chooseRelayService() }
         binding.btnBackupToPc.setOnClickListener { backupToPc() }
         binding.btnLoadFromPc.setOnClickListener { loadFromPc() }
 
         observe()
+    }
+
+    /**
+     * 从别的页面回来时重新读取憨包中转站服务，刚添加或改名改地址的服务能立刻选到。
+     */
+    override fun onResume() {
+        super.onResume()
+        refreshRelayServices()
+    }
+
+    /**
+     * 重新读取憨包中转站服务并恢复上次选择：服务被删除时清掉选择；
+     * 只有一个憨包中转站服务且从未选过时自动选中它，少点一次。
+     */
+    private fun refreshRelayServices() {
+        lifecycleScope.launch {
+            val services = vm.relayServices()
+            relayServices = services
+            val savedId = pcPrefs.getLong(KEY_PC_SERVICE_ID, 0L)
+            val saved = services.firstOrNull { it.id == savedId }
+            val fallback = if (saved == null && savedId == 0L && services.size == 1) services.first() else null
+            val chosen = saved ?: fallback
+            if (chosen != null && chosen.id != savedId) {
+                pcPrefs.edit().putLong(KEY_PC_SERVICE_ID, chosen.id).apply()
+            }
+            if (chosen == null && savedId != 0L) {
+                pcPrefs.edit().remove(KEY_PC_SERVICE_ID).apply()
+            }
+            selectedService = chosen
+            renderPcService()
+        }
+    }
+
+    /** 刷新所选服务的展示文案：显示服务名与由 Base URL 推导出的备份地址。 */
+    private fun renderPcService() {
+        val service = selectedService
+        if (service == null) {
+            binding.pcServiceValue.text = if (relayServices.isEmpty()) {
+                "还没有憨包中转站服务，请先到伙伴能力里添加"
+            } else {
+                "未选择，点下方按钮选择憨包中转站服务"
+            }
+            return
+        }
+        val host = PcBackupClient.hostOf(service.baseUrl)
+        val port = binding.pcPortInput.text?.toString()?.trim().orEmpty()
+        binding.pcServiceValue.text = if (host == null) {
+            "已选：${service.name}（Base URL 无效，请先在伙伴能力里修改）"
+        } else {
+            "已选：${service.name}（备份地址 $host:$port）"
+        }
     }
 
     /**
@@ -170,49 +233,113 @@ class DataCenterActivity : AppCompatActivity() {
         exportLauncher.launch("hanbao_$stamp.bak")
     }
 
-    // ---------- 电脑备份 ----------
+    // ---------- 中转站备份 ----------
+
+    /** 一次中转站备份的目标：主机名取自所选服务的 Base URL，端口沿用端口输入框。 */
+    private data class BackupTarget(val host: String, val port: Int)
 
     /**
-     * pc目标相关处理。
-     * @return Pair<String, Int>? 类型结果
+     * 校验所选憨包中转站服务与端口，返回备份目标。
+     * 地址不再手填：主机取所选服务 Base URL 的主机名，端口默认 28302 可改并按上次记住。
+     *
+     * @return 校验通过的备份目标；未选服务或填写不对时返回 null 并提示
      */
-    private fun pcTarget(): Pair<String, Int>? {
-        val host = binding.pcHostInput.text?.toString()?.trim().orEmpty()
-        val port = binding.pcPortInput.text?.toString()?.trim()?.toIntOrNull()
-        if (host.isBlank()) {
-            toast("先填电脑 IP")
+    private fun backupTarget(): BackupTarget? {
+        val service = selectedService
+        if (service == null) {
+            toast("请先选择憨包中转站服务")
+            return null
+        }
+        val host = PcBackupClient.hostOf(service.baseUrl)
+        if (host == null) {
+            toast("所选中转站服务的 Base URL 无效，请先在伙伴能力里补上")
             return null
         }
         if (isLocalOnlyHost(host)) {
-            toast("127.0.0.1 是手机自己，请填电脑的局域网 IP")
+            toast("所选服务地址是手机本机，请在该服务里填电脑的局域网 IP")
             return null
         }
+        val port = binding.pcPortInput.text?.toString()?.trim()?.toIntOrNull()
         if (port == null || port !in 1..65535) {
             toast("端口不对")
             return null
         }
-        pcPrefs.edit().putString(KEY_PC_HOST, host).putInt(KEY_PC_PORT, port).apply()
-        return host to port
+        pcPrefs.edit().putLong(KEY_PC_SERVICE_ID, service.id).putInt(KEY_PC_PORT, port).apply()
+        return BackupTarget(host, port)
     }
 
     /**
-     * 备份到电脑：直接生成一份全部角色 + 全部会话 / 消息的自动加密临时包（format 2），
-     * 再走 TCP 发给电脑。手机自动加密，不需要备份密码；电脑端也不需要备份密码或数据库密码。
-     * 电脑备份卡里的 API KEY 可选：填了按 KEY 独立存储，不填走公共备份目录。
+     * 取所选服务已加密保存的 API KEY；没填或解密失败时用错误提示说明原因并返回 null。
+     *
+     * @param service 所选中转站服务
+     * @return 明文 API KEY，仅在内存中交给备份客户端
+     */
+    private suspend fun serviceApiKey(service: AiProviderEntity): String? {
+        if (service.apiKeyRef.isBlank()) {
+            vm.ui.value = DataCenterViewModel.UiState(
+                message = "所选服务没有填写 API KEY，请先在伙伴能力里补上",
+                isError = true,
+            )
+            return null
+        }
+        val key = vm.decryptKey(service)
+        if (key == null) {
+            vm.ui.value = DataCenterViewModel.UiState(
+                message = "所选服务的 API KEY 解密失败，请到伙伴能力里重填一次",
+                isError = true,
+            )
+            return null
+        }
+        return key
+    }
+
+    /**
+     * 选择中转站服务：单选已添加的憨包中转站服务，选定后记住，备份地址和 API KEY 都取自它。
+     */
+    private fun chooseRelayService() {
+        val services = relayServices
+        if (services.isEmpty()) {
+            toast("还没有憨包中转站服务，请先到伙伴能力里添加")
+            return
+        }
+        val labels = services.map { service ->
+            val host = PcBackupClient.hostOf(service.baseUrl)
+            if (host == null) "${service.name}（Base URL 无效）" else "${service.name}（$host）"
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this, R.style.Theme_Companion_Dialog)
+            .setTitle("选择憨包中转站服务")
+            .setItems(labels) { _, which ->
+                val chosen = services[which]
+                selectedService = chosen
+                pcPrefs.edit().putLong(KEY_PC_SERVICE_ID, chosen.id).apply()
+                renderPcService()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    /**
+     * 备份到中转站：直接生成一份全部角色 + 全部会话 / 消息的自动加密临时包（format 2），
+     * 再走 TCP 发给选中的憨包中转站服务（地址主机取该服务的 Base URL，API KEY 用该服务保存的那把）。
+     * 手机自动加密，不需要备份密码；中转站端也不需要备份密码或数据库密码。
      */
     private fun backupToPc() {
-        val target = pcTarget() ?: return
-        val apiKey = binding.pcApiKeyInput.text?.toString()?.trim().orEmpty()
-        val (host, port) = target
+        val service = selectedService
+        if (service == null) {
+            toast("请先选择憨包中转站服务")
+            return
+        }
+        val target = backupTarget() ?: return
         vm.launch {
             var temp: File? = null
             try {
+                val apiKey = serviceApiKey(service) ?: return@launch
                 vm.ui.value = vm.ui.value.copy(message = "正在生成全部数据备份…", isError = false)
                 val file = vm.exportAutoToFile()
                 temp = file
-                vm.ui.value = vm.ui.value.copy(message = "正在发送到电脑…", isError = false)
+                vm.ui.value = vm.ui.value.copy(message = "正在发送到中转站…", isError = false)
                 val result = withContext(Dispatchers.IO) {
-                    PcBackupClient.upload(host, port, file, apiKey)
+                    PcBackupClient.upload(target.host, target.port, file, apiKey)
                 }
                 if (!result.ok) {
                     vm.ui.value = DataCenterViewModel.UiState(message = result.message, isError = true)
@@ -220,13 +347,13 @@ class DataCenterActivity : AppCompatActivity() {
                 }
                 Toast.makeText(
                     this@DataCenterActivity,
-                    "已备份到电脑：${result.fileName}",
+                    "已备份到中转站：${result.fileName}",
                     Toast.LENGTH_LONG,
                 ).show()
                 vm.ui.value = DataCenterViewModel.UiState()
             } catch (e: Exception) {
                 vm.ui.value = DataCenterViewModel.UiState(
-                    message = "备份到电脑失败：${e.message}",
+                    message = "备份到中转站失败：${e.message}",
                     isError = true,
                 )
             } finally {
@@ -236,21 +363,49 @@ class DataCenterActivity : AppCompatActivity() {
     }
 
     /**
-     * 从电脑加载：下载最新一份；自动加密备份（format 2）直接解密进入预览，
-     * 旧版用备份密码加密的电脑备份仍弹密码框兼容。
+     * 从中转站加载备份：先校验所选服务与端口，再打开备份选择页列出该服务名下的全部备份；
+     * 用户选中一份后由 [loadBackupFromRelay] 下载并继续预览 / 导入。
      */
     private fun loadFromPc() {
-        val target = pcTarget() ?: return
-        val apiKey = binding.pcApiKeyInput.text?.toString()?.trim().orEmpty()
-        val (host, port) = target
+        val service = selectedService
+        if (service == null) {
+            toast("请先选择憨包中转站服务")
+            return
+        }
+        val target = backupTarget() ?: return
+        backupPickerLauncher.launch(
+            RelayBackupPickerActivity.intent(
+                this,
+                service.id,
+                service.name,
+                target.host,
+                target.port,
+            ),
+        )
+    }
+
+    /**
+     * 下载选中的那一份中转站备份：自动加密备份（format 2）直接解密进入预览，
+     * 旧版用备份密码加密的备份仍弹密码框兼容。
+     *
+     * @param fileName 备份选择页回传的备份文件名
+     */
+    private fun loadBackupFromRelay(fileName: String) {
+        val service = selectedService
+        if (service == null) {
+            toast("请先选择憨包中转站服务")
+            return
+        }
+        val target = backupTarget() ?: return
         vm.launch {
             var temp: File? = null
             try {
-                vm.ui.value = vm.ui.value.copy(message = "正在从电脑加载…", isError = false)
+                val apiKey = serviceApiKey(service) ?: return@launch
+                vm.ui.value = vm.ui.value.copy(message = "正在从中转站加载…", isError = false)
                 val destination = File(cacheDir, "pc_load_${System.currentTimeMillis()}.bak")
                 temp = destination
                 val result = withContext(Dispatchers.IO) {
-                    PcBackupClient.download(host, port, destination, apiKey)
+                    PcBackupClient.download(target.host, target.port, destination, apiKey, fileName)
                 }
                 if (!result.ok) {
                     vm.ui.value = DataCenterViewModel.UiState(message = result.message, isError = true)
@@ -261,7 +416,7 @@ class DataCenterActivity : AppCompatActivity() {
                 vm.ui.value = DataCenterViewModel.UiState()
                 Toast.makeText(
                     this@DataCenterActivity,
-                    "已从电脑加载：${result.fileName}",
+                    "已从中转站加载：${result.fileName}",
                     Toast.LENGTH_LONG,
                 ).show()
                 if (vm.isAutoBackupFile(file)) {
@@ -282,7 +437,7 @@ class DataCenterActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 vm.ui.value = DataCenterViewModel.UiState(
-                    message = "从电脑加载失败：${e.message}",
+                    message = "从中转站加载失败：${e.message}",
                     isError = true,
                 )
             } finally {
@@ -292,8 +447,8 @@ class DataCenterActivity : AppCompatActivity() {
     }
 
     /**
-     * 弹出密码输入框，解密旧版用备份密码加密的电脑备份。
-     * 新电脑备份已自动加密，无需走这里。
+     * 弹出密码输入框，解密旧版用备份密码加密的中转站备份。
+     * 新备份已自动加密，无需走这里。
      *
      * @param file file
      */
@@ -407,8 +562,11 @@ class DataCenterActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val KEY_PC_HOST = "pc_backup_host"
+        /** 旧版本手填电脑地址的偏好键，升级后清掉；地址改由所选憨包中转站服务推导。 */
+        private const val KEY_PC_HOST_LEGACY = "pc_backup_host"
         private const val KEY_PC_PORT = "pc_backup_port"
+        /** 上次选中的憨包中转站服务 id；0 表示还没选过。 */
+        private const val KEY_PC_SERVICE_ID = "pc_backup_service_id"
 
         /**
          * 构造启动本页的 Intent。

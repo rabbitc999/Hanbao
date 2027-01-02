@@ -62,6 +62,8 @@ class ProviderEditActivity : AppCompatActivity() {
      * 自动保存会反复触发，若每次都重新 encrypt，会把旧引用作废且无谓地改写 Keystore。
      */
     private var savedApiKey: String? = null
+    /** 退出页面时的收尾保存标记：落库时让名称与其它服务互斥（重名自动追加数字后缀）。 */
+    private var exitSave = false
     private val autoSave = AutoSaveText(lifecycleScope, enabled = { !loading && !saving }) {
         save()
     }
@@ -141,10 +143,32 @@ class ProviderEditActivity : AppCompatActivity() {
     /**
      * 退出前补写最后一笔未落盘的改动：防抖未到期且生命周期即将结束，
      * 靠 [AutoSaveText.flush] 的独立作用域把这笔写完。
+     * 同时把名称与其它服务做互斥：重名时由 ViewModel 追加数字后缀（DeepSeek → DeepSeek2）。
      */
     override fun onPause() {
-        autoSave.flush()
+        finalizeOnPause()
         super.onPause()
+    }
+
+    /**
+     * 退出页面时的收尾保存：
+     * - 内置只读服务与尚未回填完的页面保持原样，只补写待落盘改动；
+     * - 已有记录或存在待落盘改动时立刻落一笔，并开启名称互斥；
+     * - 新建页什么都没改就退出不落库，避免凭空建出一条默认服务。
+     */
+    private fun finalizeOnPause() {
+        if (capabilitiesOnly || loading) {
+            autoSave.flush()
+            return
+        }
+        val shouldSave = existing != null || autoSave.hasPending() || saving || saveAgain
+        if (!shouldSave) {
+            autoSave.flush()
+            return
+        }
+        exitSave = true
+        autoSave.cancel()
+        save()
     }
 
     // ---------- 预设 ----------
@@ -405,11 +429,16 @@ class ProviderEditActivity : AppCompatActivity() {
             speechRecognition = binding.speechRecognitionCheck.isChecked,
             speechSynthesis = binding.speechSynthesisCheck.isChecked,
             relay = relayMode,
+            uniqueName = exitSave,
         ) { saved ->
             // 回填落库后的实体与 Key 明文：后续自动保存走更新，且不会重复轮换密钥。
             existing = saved
             savedApiKey = typedKey.ifBlank { null }
             binding.title.text = "编辑伙伴能力"
+            // 退出时名称重名被自动加了数字后缀：把最终名称回填到输入框（此刻 saving 仍为 true，不会触发防抖）
+            if (binding.nameInput.text.toString().trim() != saved.name) {
+                binding.nameInput.setText(saved.name)
+            }
             // 先解锁再补跑，否则 saveAgain 会被 saving 挡住。
             saving = false
             if (created) toast("已添加服务${saved.name}")

@@ -1445,7 +1445,7 @@ class ChatViewModel(
      *
      * 工具轮不落库、不上屏；只有最后一轮正常回复交给 [afterReply]。
      * 插件使用记录单独以 [MessageEntity.ROLE_TOOL] 消息落库（不在聊天框显示），
-     * 随 `.bak` / 电脑备份 / 会话导出留存，便于排查。
+     * 随 `.bak` / 中转站备份 / 会话导出留存，便于排查。
      */
     private suspend fun requestReplyWithTools(
         conversationId: Long,

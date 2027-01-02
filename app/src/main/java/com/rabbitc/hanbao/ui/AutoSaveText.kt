@@ -45,6 +45,15 @@ class AutoSaveText(
     }
 
     // ---- 退出补写 ----
+    /** 是否还有等待防抖计时的未落盘改动。 */
+    fun hasPending(): Boolean = job?.isActive == true
+
+    /** 取消尚未到期的防抖任务（调用方准备退出时立刻自行落库）。 */
+    fun cancel() {
+        job?.cancel()
+        job = null
+    }
+
     /** 退出 Activity 前调用：有待落盘的改动就立刻补写，不等防抖。 */
     fun flush() {
         // 只有计时器还在等（job 活跃）才说明存在尚未落盘的改动；已触发过就别重复写。

@@ -12,6 +12,7 @@ import com.rabbitc.hanbao.core.ai.BalanceInfo
 import com.rabbitc.hanbao.core.ai.ProviderApiClient
 import com.rabbitc.hanbao.core.ai.RemoteModel
 import com.rabbitc.hanbao.core.ai.RelayDetector
+import com.rabbitc.hanbao.core.data.ProviderNames
 import com.rabbitc.hanbao.core.data.ProviderPresets
 import com.rabbitc.hanbao.core.data.db.AppDatabase
 import com.rabbitc.hanbao.core.data.db.AiProviderEntity
@@ -84,6 +85,7 @@ class ProvidersViewModel(private val db: AppDatabase) : ViewModel() {
      * @param webSearch web搜索
      * @param fileParsing 文件Parsing
      * @param relay 是否存为中转站模式（protocol = RELAY），不校验地址准不准
+     * @param uniqueName 是否在落库前做名称互斥（与其它服务重名时追加数字后缀，退出编辑页时开启）
      */
     fun save(
         existing: AiProviderEntity?,
@@ -98,15 +100,24 @@ class ProvidersViewModel(private val db: AppDatabase) : ViewModel() {
         speechRecognition: Boolean,
         speechSynthesis: Boolean,
         relay: Boolean = false,
+        uniqueName: Boolean = false,
         onDone: (AiProviderEntity) -> Unit,
     ) {
         viewModelScope.launch {
             val keyRef = if (apiKey.isNotBlank()) vault.encrypt(apiKey) else existing?.apiKeyRef.orEmpty()
             // 换 Key 时清理旧密钥
             if (apiKey.isNotBlank() && existing?.apiKeyRef?.isNotBlank() == true) vault.remove(existing.apiKeyRef)
+            val finalName = if (uniqueName) {
+                val others = db.aiProviderDao().getAll()
+                    .filter { it.id != (existing?.id ?: 0L) }
+                    .map { it.name }
+                ProviderNames.unique(name, others)
+            } else {
+                name.trim()
+            }
             val entity = AiProviderEntity(
                 id = existing?.id ?: 0,
-                name = name.trim(),
+                name = finalName,
                 protocol = if (relay) ProviderPresets.RELAY_PROTOCOL else "OPENAI_COMPATIBLE",
                 baseUrl = baseUrl.trim(),
                 model = model.trim(),

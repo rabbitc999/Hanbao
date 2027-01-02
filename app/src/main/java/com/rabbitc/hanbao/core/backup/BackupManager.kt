@@ -21,7 +21,7 @@ import javax.crypto.spec.SecretKeySpec
  *
  * 文件布局：magic(4B "AIBK") + format(1B) + salt(16B) + iv(12B) + AES-GCM 密文(JSON 信封)。
  * format = 1 为手动密码导出（本地备份），密钥由用户密码经 PBKDF2-HmacSHA256（150k 迭代）派生；
- * format = 2 为电脑备份自动加密，使用内置密钥派生的 AES 密钥，手机端与电脑端都不需要备份密码。
+ * format = 2 为中转站备份自动加密，使用内置密钥派生的 AES 密钥，手机端与电脑端都不需要备份密码。
  * API Key 不包含在备份中。
  */
 class BackupManager(private val db: AppDatabase, private val appVersion: String = "0.2.0") {
@@ -69,7 +69,7 @@ class BackupManager(private val db: AppDatabase, private val appVersion: String 
         encryptBackup(envelope, password, FORMAT_VERSION, output)
 
     /**
-     * 自动加密写出（电脑备份用，format 2）。
+     * 自动加密写出（中转站备份用，format 2）。
      * 使用内置密钥派生 AES 密钥，不需要用户输入备份密码；电脑端只经手密文，也不需要密码。
      */
     fun writeAutoEncrypted(envelope: BackupEnvelope, output: OutputStream): Long =
@@ -266,9 +266,9 @@ class BackupManager(private val db: AppDatabase, private val appVersion: String 
         const val MAGIC = "AIBK"
         /** 手动密码导出格式（本地备份，需输入备份密码）。 */
         const val FORMAT_VERSION = 1
-        /** 电脑备份自动加密格式（内置密钥，无需备份密码）。 */
+        /** 中转站备份自动加密格式（内置密钥，无需备份密码）。 */
         const val AUTO_FORMAT_VERSION = 2
-        /** 电脑备份自动加密使用的内置口令，经 PBKDF2 派生 AES 密钥。 */
+        /** 中转站备份自动加密使用的内置口令，经 PBKDF2 派生 AES 密钥。 */
         private const val AUTO_PASSWORD = "hanbao-pc-auto-backup-v1"
         private const val PBKDF2_ITERATIONS = 150_000
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }

@@ -11,7 +11,10 @@ import com.rabbitc.hanbao.core.backup.ImportPreview
 import com.rabbitc.hanbao.core.backup.ImportStrategy
 import com.rabbitc.hanbao.core.companion.CustomTraitCatalog
 import com.rabbitc.hanbao.core.companion.CustomTraitsStore
+import com.rabbitc.hanbao.core.data.ProviderPresets
+import com.rabbitc.hanbao.core.data.db.AiProviderEntity
 import com.rabbitc.hanbao.core.data.db.AppDatabase
+import com.rabbitc.hanbao.core.security.AndroidApiKeyVault
 import com.rabbitc.hanbao.ui.DbViewModelFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +27,7 @@ class DataCenterViewModel(private val db: AppDatabase, private val context: Cont
 
     // ---- 状态与任务作用域 ----
     private val manager get() = BackupManager(db)
+    private val vault = AndroidApiKeyVault()
 
     /**
      * UiState 类。
@@ -94,7 +98,7 @@ class DataCenterViewModel(private val db: AppDatabase, private val context: Cont
     }
 
     /**
-     * 备份到电脑用的自动加密整包临时文件（format 2）：全量导出但不需要备份密码，
+     * 中转站备份用的自动加密整包临时文件（format 2）：全量导出但不需要备份密码，
      * 内容和本地导出完全一致（不含 AI 配置）。电脑端只经手密文，也不需要密码。
      */
     suspend fun exportAutoToFile(): File = withContext(Dispatchers.IO) {
@@ -107,12 +111,12 @@ class DataCenterViewModel(private val db: AppDatabase, private val context: Cont
         file
     }
 
-    /** 判断从电脑加载的备份文件是否为自动加密格式（format 2），旧版密码备份仍走密码弹窗。 */
+    /** 判断从中转站加载的备份文件是否为自动加密格式（format 2），旧版密码备份仍走密码弹窗。 */
     suspend fun isAutoBackupFile(file: File): Boolean = withContext(Dispatchers.IO) {
         file.inputStream().use { manager.isAutoFormat(it) }
     }
 
-    /** 从电脑加载：自动加密备份直接解密预览，不再询问备份密码。 */
+    /** 从中转站加载：自动加密备份直接解密预览，不再询问备份密码。 */
     suspend fun readPreviewAutoFromFile(file: File): ImportPreview = withContext(Dispatchers.IO) {
         val envelope = file.inputStream().use { manager.readEncrypted(it, "") }
         val preview = manager.preview(envelope)
@@ -120,12 +124,25 @@ class DataCenterViewModel(private val db: AppDatabase, private val context: Cont
         preview
     }
 
-    /** 从电脑加载（旧版密码加密备份）：走同一条解密 / 预览 / 导入链路。 */
+    /** 从中转站加载（旧版密码加密备份）：走同一条解密 / 预览 / 导入链路。 */
     suspend fun readPreviewFromFile(file: File, password: String): ImportPreview = withContext(Dispatchers.IO) {
         val envelope = file.inputStream().use { manager.readEncrypted(it, password) }
         val preview = manager.preview(envelope)
         importState.value = ImportState(envelope, preview)
         preview
+    }
+
+    // ---- 中转站备份：从已添加的憨包中转站服务取地址与 API KEY ----
+    /** 可供中转站备份选择的憨包中转站服务（protocol = RELAY），按创建顺序返回。 */
+    suspend fun relayServices(): List<AiProviderEntity> = withContext(Dispatchers.IO) {
+        db.aiProviderDao().getAll().filter { it.protocol == ProviderPresets.RELAY_PROTOCOL }
+    }
+
+    /** 解密所选服务的 API KEY：只在内存里交给备份客户端，不落盘也不打日志。 */
+    suspend fun decryptKey(provider: AiProviderEntity): String? = withContext(Dispatchers.IO) {
+        val ref = provider.apiKeyRef
+        if (ref.isBlank()) return@withContext null
+        vault.decrypt(ref)?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     // ---- 执行导入与工厂 ----

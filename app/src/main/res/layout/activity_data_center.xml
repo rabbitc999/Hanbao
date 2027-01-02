@@ -86,46 +86,46 @@
                     android:text="从本地加载备份" />
             </LinearLayout>
 
-            <!-- 电脑备份：手机和电脑同一局域网，电脑端跑 CLI 同步服务（见文档） -->
+            <!-- 中转站备份：在已添加的憨包中转站服务里选一个，地址主机与 API KEY 都取自该服务 -->
             <LinearLayout style="@style/QqCard">
 
                 <TextView
                     style="@style/QqSectionTitle"
-                    android:text="电脑备份" />
+                    android:text="中转站备份" />
+
+                <TextView
+                    style="@style/QqMuted"
+                    android:layout_width="match_parent"
+                    android:text="选一个已添加的憨包中转站服务即可备份：地址取该服务的 Base URL 主机，API KEY 也用该服务的，按 KEY 独立存放，无需再填电脑地址和 API KEY。" />
 
                 <TextView
                     style="@style/QqFormLabel"
-                    android:text="电脑地址" />
-
-                <LinearLayout
+                    android:text="憨包中转站服务" />
+                <TextView
+                    android:id="@+id/pcServiceValue"
+                    style="@style/QqMuted"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_marginTop="@dimen/gap_8"
+                    android:text="未选择" />
+                <Button
+                    android:id="@+id/btnChoosePcService"
+                    style="@style/QqWideButton.Secondary"
+                    android:layout_width="match_parent"
+                    android:layout_marginTop="@dimen/gap_8"
+                    android:text="选择憨包中转站服务" />
 
-                    <EditText
-                        android:id="@+id/pcHostInput"
-                        style="@style/QqInput"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:hint="电脑 IP"
-                        android:importantForAutofill="no"
-                        android:inputType="text"
-                        android:maxLines="1" />
-
-                    <EditText
-                        android:id="@+id/pcPortInput"
-                        style="@style/QqInput"
-                        android:layout_width="96dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/gap_8"
-                        android:hint="端口"
-                        android:importantForAutofill="no"
-                        android:inputType="number"
-                        android:maxLines="1"
-                        android:text="28302" />
-                </LinearLayout>
-
+                <TextView
+                    style="@style/QqFormLabel"
+                    android:text="备份端口" />
+                <EditText
+                    android:id="@+id/pcPortInput"
+                    style="@style/QqInput"
+                    android:layout_marginTop="@dimen/gap_8"
+                    android:hint="端口"
+                    android:importantForAutofill="no"
+                    android:inputType="number"
+                    android:maxLines="1"
+                    android:text="28302" />
 
                 <TextView
                     style="@style/QqFormLabel"
@@ -133,19 +133,7 @@
                 <TextView
                     style="@style/QqMuted"
                     android:layout_width="match_parent"
-                    android:text="备份前自动加密 .bak，无需备份密码；电脑端也不需要备份密码或数据库密码。" />
-
-                <TextView
-                    style="@style/QqFormLabel"
-                    android:text="API KEY（可选）" />
-                <EditText
-                    android:id="@+id/pcApiKeyInput"
-                    style="@style/QqInput"
-                    android:layout_marginTop="@dimen/gap_8"
-                    android:hint="sk-hb- 开头，不填走公共备份"
-                    android:importantForAutofill="no"
-                    android:inputType="textVisiblePassword"
-                    android:maxLines="1" />
+                    android:text="备份前自动加密 .bak，无需备份密码；中转站端也不需要备份密码或数据库密码。" />
 
                 <TextView
                     style="@style/QqFormLabel"
@@ -155,14 +143,14 @@
                     style="@style/QqWideButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_marginTop="@dimen/gap_10"
-                    android:text="备份到电脑" />
+                    android:text="备份到中转站" />
 
                 <Button
                     android:id="@+id/btnLoadFromPc"
                     style="@style/QqWideButton.Secondary"
                     android:layout_width="match_parent"
                     android:layout_marginTop="@dimen/gap_8"
-                    android:text="从电脑加载最新备份" />
+                    android:text="从中转站加载备份" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

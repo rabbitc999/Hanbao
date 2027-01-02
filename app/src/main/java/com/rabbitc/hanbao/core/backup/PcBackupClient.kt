@@ -11,16 +11,16 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 /**
- * 备份到电脑 / 从电脑加载的局域网客户端。
+ * 中转站备份（备份到中转站 / 从中转站加载备份）的局域网客户端。电脑端即中转站服务端。
  *
  * 电脑端是 CLI 的 `hanbao-cli --sync` 服务（HanbaoCli 的 backup.rs）；协议是一行文本头 + 原始字节，
  * 而不是 JSON 帧——备份文件可能有几百 MB，不能整个塞进一帧。
  *
  * 手机上只发/收已经由 [BackupManager] 自动加密好的 `.bak`（format 2）：
- * 不需要备份密码，密码不上网，电脑端也不需要备份密码或数据库密码、不需要理解聊天数据。
- * 可选携带分发的 API KEY（`sk-hb-...`）：上传头为 `UPLOAD\t<KEY>\t<大小>\t<文件名>`、
- * 下载头为 `DOWNLOAD\t<KEY>`，电脑端按 KEY 落到独立目录，不同 KEY 互不可见；
- * 不携带时沿用旧协议，读写电脑端公共备份目录。
+ * 不需要备份密码，密码不上网，中转站端也不需要备份密码或数据库密码、不需要理解聊天数据。
+ * 备份地址主机与分发的 API KEY（`sk-hb-...`）取自手机端选中的憨包中转站服务：
+ * 上传头为 `UPLOAD\t<KEY>\t<大小>\t<文件名>`、下载头为 `DOWNLOAD\t<KEY>`，
+ * 中转站按 KEY 落到独立目录，不同 KEY 互不可见；空 KEY 走旧协议读写公共备份目录。
  */
 object PcBackupClient {
 
@@ -34,6 +34,8 @@ object PcBackupClient {
     private const val IO_TIMEOUT_MS = 120_000
     private const val MAX_STATUS_CHARS = 8_192
     private const val MAX_FILE_BYTES = 4L * 1024 * 1024 * 1024
+    /** 列表最多接收的条数，与中转站服务端上限一致。 */
+    private const val MAX_LIST_ENTRIES = 500
 
     /** 局域网备份操作的结果：是否成功、提示文案以及下载得到的临时文件。 */
     data class Result(
@@ -44,12 +46,93 @@ object PcBackupClient {
         val file: File? = null,
     )
 
+    /** 中转站上的一份备份文件信息。 */
+    data class BackupEntry(
+        val name: String,
+        val size: Long,
+        val modifiedEpochSecs: Long,
+    )
+
+    /** 读取中转站备份列表的结果。 */
+    data class ListResult(
+        val ok: Boolean,
+        val message: String = "",
+        val entries: List<BackupEntry> = emptyList(),
+    )
+
     // ---- 上传与下载 ----
+    /**
+     * 从憨包中转站服务的 Base URL 中取备份主机名（不含端口）；
+     * 没写协议头的地址按 `http://` 解析，地址为空或解析不出主机时返回 null。
+     * 纯函数，供手机端不再手填电脑地址后从所选服务推导主机，便于单测。
+     */
+    fun hostOf(baseUrl: String): String? {
+        val raw = baseUrl.trim()
+        if (raw.isEmpty()) return null
+        val withScheme = if (raw.contains("://")) raw else "http://$raw"
+        return runCatching {
+            java.net.URI(withScheme).host
+                ?.trim()
+                ?.removeSurrounding("[", "]")
+                ?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+    }
+
+    /**
+     * 读取中转站上该作用域（API KEY）下的备份列表，按修改时间倒序。
+     * 与上传/下载共用同一行协议：发送 `LIST` 或 `LIST\t<KEY>`，服务端回首行 `OK\t<数量>`，
+     * 随后每行 `文件名\t字节数\t修改时间Unix秒`。异常收敛成 `ok=false`。
+     */
+    fun list(
+        host: String,
+        port: Int,
+        apiKey: String = "",
+        timeoutMs: Int = IO_TIMEOUT_MS,
+    ): ListResult {
+        if (host.isBlank()) return ListResult(false, "缺少中转站地址")
+        if (port !in 1..65535) return ListResult(false, "端口不对")
+        val key = normalizeApiKey(apiKey) ?: return ListResult(false, API_KEY_INVALID_MESSAGE)
+        return runCatching {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(host.trim(), port), CONNECT_TIMEOUT_MS)
+                socket.soTimeout = timeoutMs
+                val out = BufferedOutputStream(socket.getOutputStream(), BUFFER_SIZE)
+                val command = if (key.isEmpty()) "LIST\n" else "LIST\t$key\n"
+                out.write(command.toByteArray(Charsets.UTF_8))
+                out.flush()
+
+                val input = socket.getInputStream()
+                val header = readLine(input)
+                if (!header.startsWith("OK\t")) {
+                    throw IOException(header.removePrefix("ERR\t").ifBlank { "中转站没有返回备份列表" })
+                }
+                val count = header.removePrefix("OK\t").trim().toIntOrNull()
+                    ?: throw IOException("中转站返回的备份数量不可用")
+                if (count < 0 || count > MAX_LIST_ENTRIES) {
+                    throw IOException("中转站返回的备份数量超出范围")
+                }
+                val entries = ArrayList<BackupEntry>(count)
+                repeat(count) {
+                    val parts = readLine(input).split('\t')
+                    val name = parts.getOrNull(0).orEmpty()
+                    if (name.isNotBlank()) {
+                        entries += BackupEntry(
+                            name = name,
+                            size = parts.getOrNull(1)?.toLongOrNull() ?: 0L,
+                            modifiedEpochSecs = parts.getOrNull(2)?.toLongOrNull() ?: 0L,
+                        )
+                    }
+                }
+                ListResult(true, "", entries)
+            }
+        }.getOrElse { ListResult(false, "从中转站读取备份列表失败：${friendly(it)}") }
+    }
+
     /**
      * 上传一份自动加密的备份。
      *
-     * `apiKey` 为空时走旧协议（电脑公共目录）；填写分发 KEY 时按 KEY 独立存储，不同 KEY 互不可见。
-     * 成功时 [Result.fileName] 是电脑端实际保存的文件名（可能因重名加了序号）。
+     * `apiKey` 为空时走旧协议（公共目录）；携带分发 KEY 时按 KEY 独立存储，不同 KEY 互不可见。
+     * 成功时 [Result.fileName] 是中转站实际保存的文件名（可能因重名加了序号）。
      * 网络/IO 异常收敛成 `ok=false`，UI 只负责展示 [Result.message]。
      */
     fun upload(
@@ -59,7 +142,7 @@ object PcBackupClient {
         apiKey: String = "",
         timeoutMs: Int = IO_TIMEOUT_MS,
     ): Result {
-        if (host.isBlank()) return Result(false, "先填电脑 IP")
+        if (host.isBlank()) return Result(false, "缺少中转站地址")
         if (port !in 1..65535) return Result(false, "端口不对")
         if (!file.isFile) return Result(false, "备份文件不存在")
         if (file.length() <= 0L) return Result(false, "备份文件是空的")
@@ -84,18 +167,19 @@ object PcBackupClient {
 
                 val status = readLine(socket.getInputStream())
                 if (status.startsWith("OK\t")) {
-                    Result(true, "已备份到电脑", status.removePrefix("OK\t").ifBlank { name })
+                    Result(true, "已备份到中转站", status.removePrefix("OK\t").ifBlank { name })
                 } else {
-                    throw IOException(status.removePrefix("ERR\t").ifBlank { "电脑返回了未知结果" })
+                    throw IOException(status.removePrefix("ERR\t").ifBlank { "中转站返回了未知结果" })
                 }
             }
-        }.getOrElse { Result(false, "备份到电脑失败：${friendly(it)}") }
+        }.getOrElse { Result(false, "备份到中转站失败：${friendly(it)}") }
     }
 
     /**
-     * 下载电脑上最新的一份 `.bak`。
+     * 下载中转站上的一份 `.bak`。
      *
-     * `apiKey` 为空时读公共目录；填写分发 KEY 时只读该 KEY 的独立目录。
+     * `apiKey` 为空时读公共目录；携带分发 KEY 时只读该 KEY 的独立目录。
+     * `fileName` 为空时取最新一份，非空时只下载该作用域里指定文件名的备份（需要携带 API KEY）。
      * 先写 `.part`，完整收到后再改名，避免把半截文件交给解密器。
      */
     fun download(
@@ -103,11 +187,14 @@ object PcBackupClient {
         port: Int,
         destination: File,
         apiKey: String = "",
+        fileName: String = "",
         timeoutMs: Int = IO_TIMEOUT_MS,
     ): Result {
-        if (host.isBlank()) return Result(false, "先填电脑 IP")
+        if (host.isBlank()) return Result(false, "缺少中转站地址")
         if (port !in 1..65535) return Result(false, "端口不对")
         val key = normalizeApiKey(apiKey) ?: return Result(false, API_KEY_INVALID_MESSAGE)
+        val wanted = normalizeFileName(fileName) ?: return Result(false, FILE_NAME_INVALID_MESSAGE)
+        if (wanted.isNotEmpty() && key.isEmpty()) return Result(false, "指定备份文件需要携带 API KEY")
 
         return runCatching {
             Socket().use { socket ->
@@ -115,17 +202,21 @@ object PcBackupClient {
                 socket.soTimeout = timeoutMs
 
                 val out = BufferedOutputStream(socket.getOutputStream(), BUFFER_SIZE)
-                val command = if (key.isEmpty()) "DOWNLOAD\n" else "DOWNLOAD\t$key\n"
+                val command = when {
+                    wanted.isEmpty() && key.isEmpty() -> "DOWNLOAD\n"
+                    wanted.isEmpty() -> "DOWNLOAD\t$key\n"
+                    else -> "DOWNLOAD\t$key\t$wanted\n"
+                }
                 out.write(command.toByteArray(Charsets.UTF_8))
                 out.flush()
 
                 val header = readLine(socket.getInputStream())
                 if (!header.startsWith("OK\t")) {
-                    throw IOException(header.removePrefix("ERR\t").ifBlank { "电脑没有可加载的备份" })
+                    throw IOException(header.removePrefix("ERR\t").ifBlank { "中转站没有可加载的备份" })
                 }
                 val parts = header.split('\t')
                 val size = parts.getOrNull(1)?.toLongOrNull()
-                    ?: throw IOException("电脑返回的文件大小不可用")
+                    ?: throw IOException("中转站返回的文件大小不可用")
                 if (size <= 0L || size > MAX_FILE_BYTES) {
                     throw IOException("备份文件大小超出范围")
                 }
@@ -142,13 +233,13 @@ object PcBackupClient {
                     if (part.length() != size) throw IOException("备份文件不完整")
                     if (target.exists()) target.delete()
                     if (!part.renameTo(target)) throw IOException("无法保存到手机缓存")
-                    Result(true, "已从电脑加载", safeDownloadName(name), target)
+                    Result(true, "已从中转站加载", safeDownloadName(name), target)
                 } catch (e: Exception) {
                     part.delete()
                     throw e
                 }
             }
-        }.getOrElse { Result(false, "从电脑加载失败：${friendly(it)}") }
+        }.getOrElse { Result(false, "从中转站加载失败：${friendly(it)}") }
     }
 
     // ---- 字节流与文件名处理 ----
@@ -164,7 +255,7 @@ object PcBackupClient {
         while (remaining > 0) {
             val want = minOf(buffer.size.toLong(), remaining).toInt()
             val read = input.read(buffer, 0, want)
-            if (read < 0) throw IOException("电脑提前断开了连接")
+            if (read < 0) throw IOException("中转站提前断开了连接")
             if (read == 0) continue
             output.write(buffer, 0, read)
             remaining -= read
@@ -176,11 +267,11 @@ object PcBackupClient {
         val bytes = java.io.ByteArrayOutputStream()
         while (bytes.size() < MAX_STATUS_CHARS) {
             val value = input.read()
-            if (value < 0) throw IOException("电脑提前断开了连接")
+            if (value < 0) throw IOException("中转站提前断开了连接")
             if (value == '\n'.code) return bytes.toString("UTF-8")
             if (value != '\r'.code) bytes.write(value)
         }
-        throw IOException("电脑返回的响应过长")
+        throw IOException("中转站返回的响应过长")
     }
 
     /**
@@ -219,7 +310,22 @@ object PcBackupClient {
         return key
     }
 
-    private const val API_KEY_INVALID_MESSAGE = "API KEY 格式不对（应以 sk-hb- 开头，且不能包含空白）"
+    private const val API_KEY_INVALID_MESSAGE = "所选服务的 API KEY 格式不对（应以 sk-hb- 开头，且不能包含空白）"
+
+    /** 下载指定备份时校验文件名：空串表示取最新；非空只允许字母数字与 `._-` 且以 `.bak` 结尾。 */
+    private fun normalizeFileName(raw: String): String? {
+        val name = raw.trim()
+        if (name.isEmpty()) return ""
+        if (name.length > 200 || name.contains("..")) return null
+        val validChars = name.all { ch ->
+            (ch in 'a'..'z') || (ch in 'A'..'Z') || (ch in '0'..'9') ||
+                ch == '.' || ch == '_' || ch == '-'
+        }
+        if (!validChars || !name.endsWith(".bak", ignoreCase = true)) return null
+        return name
+    }
+
+    private const val FILE_NAME_INVALID_MESSAGE = "备份文件名无效"
 
     // ---- 错误提示 ----
     /**
@@ -227,9 +333,9 @@ object PcBackupClient {
      * @param error 输入参数 error
      */
     private fun friendly(error: Throwable): String = when (error) {
-        is SocketTimeoutException -> "连接电脑超时，检查 IP、端口和防火墙"
-        is ConnectException -> "连不上电脑，确认服务已启动且在同一 Wi-Fi"
-        is UnknownHostException -> "找不到这个电脑地址"
+        is SocketTimeoutException -> "连接中转站超时，检查所选服务地址、端口和防火墙"
+        is ConnectException -> "连不上中转站，确认电脑端服务已启动且在同一 Wi-Fi"
+        is UnknownHostException -> "找不到这个中转站地址"
         else -> error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
     }
 
