@@ -18,9 +18,10 @@ import com.rabbitc.hanbao.core.ai.AiPropertyOverride
 import com.rabbitc.hanbao.core.ai.AiServiceResolver
 import com.rabbitc.hanbao.core.ai.ModalityToggle
 import com.rabbitc.hanbao.core.ai.OpenAiCompatibleClient
-import com.rabbitc.hanbao.core.ai.ProviderCapabilityBridge
+import com.rabbitc.hanbao.core.ai.RelayDetector
 import com.rabbitc.hanbao.core.companion.PersonaSettings
 import com.rabbitc.hanbao.core.data.ProviderCatalog
+import com.rabbitc.hanbao.core.data.ProviderPresets
 import com.rabbitc.hanbao.core.data.db.AiProviderEntity
 import com.rabbitc.hanbao.core.data.db.AppDatabase
 import com.rabbitc.hanbao.core.summary.ChatSummarySettings
@@ -79,7 +80,7 @@ class CompanionAiSettingsActivity : AppCompatActivity() {
     private var mouthVoice: String = ""
     /** 是否选中了音色标签末尾的自定义项。 */
     private var mouthVoiceCustom: Boolean = false
-    /** 可信局域网中转站拉取到的音色选项，键为服务 id 与 Base URL，避免串服务。 */
+    /** 中转站拉取到的音色选项，键为服务 id 与 Base URL，避免串服务。 */
     private var relayVoiceOptions: List<Pair<String, String>> = emptyList()
     private var relayVoicesKey: String = ""
     /** 角色自己的单一 AI 属性：深度思考 0 / 2 与感情温度 0.0..2.0。 */
@@ -415,7 +416,7 @@ class CompanionAiSettingsActivity : AppCompatActivity() {
     /**
      * 按角色当前嘴巴服务铺音色标签。
      * 本地铺 Kokoro 中文音色芯片；在线铺目录音色并在末尾固定自定义项；
-     * 可信局域网中转站的音色由 /relay/audio/models 异步回填。
+     * 中转站的音色由 /relay/audio/models 异步回填。
      *
      * @param resetIfUnavailable 服务商切换后旧音色不再适用时，重置为新服务的默认音色
      */
@@ -432,7 +433,7 @@ class CompanionAiSettingsActivity : AppCompatActivity() {
         }
         val options: List<Pair<String, String>> = if (local) {
             KokoroVoices.VOICES.map { it.id to it.label }
-        } else if (provider != null && ProviderCapabilityBridge.isTrustedRelay(provider.baseUrl)) {
+        } else if (provider != null && isRelayProvider(provider)) {
             relayVoiceOptions
         } else {
             ProviderCatalog.ttsVoicesFor(provider!!.name, provider.baseUrl).map { it.id to it.label }
@@ -501,24 +502,27 @@ class CompanionAiSettingsActivity : AppCompatActivity() {
         syncMouthVoiceVisibility()
     }
 
+    /** 服务是否按中转站处理：显式选中转站模式，或地址已被自动检测为憨包中转站。 */
+    private fun isRelayProvider(provider: AiProviderEntity): Boolean =
+        provider.protocol == ProviderPresets.RELAY_PROTOCOL || RelayDetector.isRelay(provider.baseUrl)
+
     /**
-     * 嘴巴选可信局域网中转站时，异步拉取电脑端的音色清单并重铺芯片。
-     * 只对私有 IPv4 / localhost 的中转站发请求，复用端点 Bearer token；
-     * 拉取失败或清单为空时保留自定义输入，不打断角色编辑。
+     * 嘴巴选中转站时，异步拉取电脑端的音色清单并重铺芯片。
+     * 显式中转站模式直接拉清单；其它地址先自动探测 /relay/status，确认是憨包中转站后再拉；
+     * 复用端点 Bearer token，拉取失败或清单为空时保留自定义输入，不打断角色编辑。
      */
     private fun loadRelayVoicesIfNeeded() {
         val provider = mouthProviderForUi() ?: return
-        if (!provider.supportsSpeechSynthesis || !ProviderCapabilityBridge.isTrustedRelay(provider.baseUrl)) {
-            return
-        }
+        if (!provider.supportsSpeechSynthesis) return
         val key = "${provider.id}:${provider.baseUrl}"
-        if (relayVoicesKey == key && relayVoiceOptions.isNotEmpty()) return
+        if (relayVoicesKey == key && isRelayProvider(provider)) return
         lifecycleScope.launch {
             val endpoint = withContext(Dispatchers.IO) {
                 AiServiceResolver(db).resolveByProviderId(provider.id)
             } ?: return@launch
+            if (!endpoint.relay && !RelayDetector.detect(endpoint)) return@launch
             val models = RelayAudioCatalog.fetch(endpoint) ?: return@launch
-            if (!isActive || models.ttsVoices.isEmpty()) return@launch
+            if (!isActive) return@launch
             relayVoicesKey = key
             relayVoiceOptions = models.ttsVoices.map { it.id to it.label }
             renderMouthVoiceChips()

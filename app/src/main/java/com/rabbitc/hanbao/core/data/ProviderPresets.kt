@@ -40,8 +40,28 @@ object ProviderPresets {
     const val OTHER_NAME = "其他"
     val other = ProviderPreset(OTHER_NAME, "", "")
 
-    /** 预设芯片的完整顺序：官方预设在前，其他兜底在后。 */
-    val choices: List<ProviderPreset> = all + other
+    /**
+     * 中转站模式的显示名与协议标记。
+     *
+     * 选中后地址、模型与 Key 全由用户按中转站实际填写，App 不校验地址准不准；
+     * 协议列写 [RELAY_PROTOCOL]，解析能力时按憨包中转站放行语音、余额与音色清单，
+     * 不再走服务商目录，也不探测 /relay/status。
+     */
+    const val RELAY_NAME = "中转站"
+    const val RELAY_PROTOCOL = "RELAY"
+    val relay = ProviderPreset(RELAY_NAME, "", "")
+
+    /** 预设芯片的完整顺序：官方预设在前，中转站模式与兜底的自定义在后。 */
+    val choices: List<ProviderPreset> = all + relay + other
+
+    /** 名称是否等于某个官方预设、中转站或兜底名；用于切换中转站模式时判断要不要改名称。 */
+    fun isBuiltInChoiceName(name: String): Boolean {
+        val trimmed = name.trim()
+        return trimmed.isEmpty() ||
+            trimmed == OTHER_NAME ||
+            trimmed == RELAY_NAME ||
+            all.any { it.name.equals(trimmed, ignoreCase = true) }
+    }
 
     /**
      * 按 Base URL 匹配预设芯片；不在官方清单里的地址（含空串）一律归其他。

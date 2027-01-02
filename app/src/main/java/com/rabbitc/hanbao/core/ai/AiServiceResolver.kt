@@ -1,6 +1,7 @@
 package com.rabbitc.hanbao.core.ai
 
 import com.rabbitc.hanbao.core.companion.PersonaSettings
+import com.rabbitc.hanbao.core.data.ProviderPresets
 import com.rabbitc.hanbao.core.data.db.AppDatabase
 import com.rabbitc.hanbao.core.data.db.CompanionEntity
 import com.rabbitc.hanbao.core.security.AndroidApiKeyVault
@@ -40,9 +41,13 @@ class AiServiceResolver(private val db: AppDatabase) {
     }
 
     /** 角色耳朵：必须声明非流式语音识别且能力桥接面能推导出 ASR 接口。 */
-    suspend fun resolveEar(companion: CompanionEntity): AiEndpointConfig? =
-        resolveModality(companion, companion.earProviderId)
-            ?.takeIf { it.supportsSpeechRecognition && ProviderCapabilityBridge.resolveAsr(it) != null }
+    suspend fun resolveEar(companion: CompanionEntity): AiEndpointConfig? {
+        val endpoint = resolveModality(companion, companion.earProviderId) ?: return null
+        if (!endpoint.supportsSpeechRecognition) return null
+        // 非中转站模式的服务先自动探测一次 /relay/status，命中才按中转站推导
+        if (!endpoint.relay) RelayDetector.detect(endpoint)
+        return endpoint.takeIf { ProviderCapabilityBridge.resolveAsr(it) != null }
+    }
 
     /** 角色眼睛：必须声明图片理解能力。 */
     suspend fun resolveEye(companion: CompanionEntity): AiEndpointConfig? =
@@ -54,6 +59,7 @@ class AiServiceResolver(private val db: AppDatabase) {
         resolveModality(companion, companion.handProviderId)
             ?.takeIf {
                 it.supportsFileParsing &&
+                    !ProviderCapabilityBridge.isRelay(it) &&
                     runCatching { ProviderCapabilityBridge.filesUrl(it.baseUrl) }.getOrDefault("").isNotBlank()
             }
 
@@ -67,9 +73,11 @@ class AiServiceResolver(private val db: AppDatabase) {
     suspend fun resolveMouth(companion: CompanionEntity): AiEndpointConfig? {
         // 本地合成不是在线端点，由聊天页按 mouthProviderId == LOCAL_TTS 单独分流
         if (companion.mouthProviderId == LOCAL_TTS) return null
-        val endpoint = resolveModality(companion, companion.mouthProviderId)
-            ?.takeIf { it.supportsSpeechSynthesis && ProviderCapabilityBridge.resolveTts(it) != null }
-            ?: return null
+        val endpoint = resolveModality(companion, companion.mouthProviderId) ?: return null
+        if (!endpoint.supportsSpeechSynthesis) return null
+        // 非中转站模式的服务先自动探测一次 /relay/status，命中才按中转站推导
+        if (!endpoint.relay) RelayDetector.detect(endpoint)
+        if (ProviderCapabilityBridge.resolveTts(endpoint) == null) return null
         // 音色是角色自己的属性，优先用角色设置里的音色；缺省回退服务商上的旧值或目录默认。
         val voice = PersonaSettings.mouthVoiceOf(companion.personalityJson)
         return if (voice.isNotEmpty()) endpoint.copy(ttsVoice = voice) else endpoint
@@ -144,6 +152,7 @@ class AiServiceResolver(private val db: AppDatabase) {
             supportsSpeechRecognition = provider.supportsSpeechRecognition,
             supportsSpeechSynthesis = provider.supportsSpeechSynthesis,
             ttsVoice = provider.ttsVoice,
+            relay = provider.protocol == ProviderPresets.RELAY_PROTOCOL,
         )
     }
 }

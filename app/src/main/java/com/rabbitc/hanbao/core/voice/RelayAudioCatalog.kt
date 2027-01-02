@@ -2,6 +2,7 @@ package com.rabbitc.hanbao.core.voice
 
 import com.rabbitc.hanbao.core.ai.AiEndpointConfig
 import com.rabbitc.hanbao.core.ai.ProviderCapabilityBridge
+import com.rabbitc.hanbao.core.ai.RelayDetector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -35,11 +36,11 @@ data class RelayAudioModels(
 )
 
 /**
- * 可信局域网中转站的语音模型与音色清单客户端。
+ * 中转站的语音模型与音色清单客户端。
  *
- * 只对 [ProviderCapabilityBridge.trustedRelayRoot] 放行的私有 IPv4 / localhost 发请求，
- * 复用端点里的 Bearer token，失败一律返回 null（fail-closed），
- * 不把公网 http、占位符地址或密钥拼进日志；角色音色芯片据此自动铺开。
+ * 支持任意 http / https 地址：显式中转站模式的服务直接请求，
+ * 其它服务需先被 [RelayDetector] 自动检测为中转站；复用端点里的 Bearer token，
+ * 失败一律返回 null（fail-closed），不把地址或密钥拼进日志；角色音色芯片据此自动铺开。
  */
 object RelayAudioCatalog {
 
@@ -52,11 +53,12 @@ object RelayAudioCatalog {
 
     // ---- 拉取与解析 ----
     /**
-     * 拉取中转站语音清单；非可信中转站、缺 token 或请求失败都返回 null。
+     * 拉取中转站语音清单；未确认是中转站、缺 token 或请求失败都返回 null。
      * @param endpoint 已解密的伙伴能力端点
      */
     suspend fun fetch(endpoint: AiEndpointConfig): RelayAudioModels? = withContext(Dispatchers.IO) {
-        val root = ProviderCapabilityBridge.trustedRelayRoot(endpoint.baseUrl) ?: return@withContext null
+        if (!endpoint.relay && !RelayDetector.isRelay(endpoint.baseUrl)) return@withContext null
+        val root = ProviderCapabilityBridge.relayRoot(endpoint.baseUrl) ?: return@withContext null
         if (endpoint.apiKey.isBlank()) return@withContext null
         val request = Request.Builder()
             .url("$root$MODELS_PATH")
@@ -68,7 +70,8 @@ object RelayAudioCatalog {
                 if (!resp.isSuccessful) null else resp.body?.string()
             }
         }.getOrNull() ?: return@withContext null
-        parse(raw)
+        // 清单能解析出 data 段就说明对方是中转站，顺手登记检测结果
+        parse(raw)?.also { RelayDetector.markDetected(endpoint.baseUrl) }
     }
 
     /** 纯解析：把中转站清单 JSON 转成可铺芯片的音色列表，字段缺失时安全降级。 */

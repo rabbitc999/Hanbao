@@ -1,18 +1,25 @@
 package com.rabbitc.hanbao.core.ai
 
 import com.rabbitc.hanbao.core.data.TtsProtocol
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 语音合成能力推导：覆盖目录里已配置的全部服务商，未知中转一律 fail-closed。 */
+/** 语音合成能力推导：目录协议与中转站推导，未知中转一律 fail-closed。 */
 class ProviderCapabilityBridgeTtsTest {
+
+    @After
+    fun tearDown() {
+        RelayDetector.reset()
+    }
 
     /** 构造带指定开关与音色的端点，供 TTS 能力推导测试复用。 */
     private fun endpoint(
         baseUrl: String,
         speechSynthesis: Boolean = true,
         ttsVoice: String = "",
+        relay: Boolean = false,
     ) = AiEndpointConfig(
         baseUrl = baseUrl,
         model = "test-model",
@@ -21,6 +28,7 @@ class ProviderCapabilityBridgeTtsTest {
         apiKey = "sk-test-secret-value",
         supportsSpeechSynthesis = speechSynthesis,
         ttsVoice = ttsVoice,
+        relay = relay,
     )
 
     @Test
@@ -80,7 +88,8 @@ class ProviderCapabilityBridgeTtsTest {
     }
 
     @Test
-    fun `resolve tts supports trusted lan relay only`() {
+    fun `resolve tts supports detected relay on any host`() {
+        RelayDetector.markDetected("http://192.168.1.5:8895")
         val relay = ProviderCapabilityBridge.resolveTts(
             endpoint("http://192.168.1.5:8895", ttsVoice = "alloy"),
         )
@@ -88,7 +97,29 @@ class ProviderCapabilityBridgeTtsTest {
         assertEquals("http://192.168.1.5:8895/v1/audio/speech", relay?.url)
         assertEquals("alloy", relay?.defaultVoice)
         assertNull(ProviderCapabilityBridge.resolveTts(endpoint("http://192.168.1.5:8895", false)))
+
+        // 公网 https 中转同样放行
+        RelayDetector.markDetected("https://relay.example.com/v1")
+        val publicRelay = ProviderCapabilityBridge.resolveTts(endpoint("https://relay.example.com/v1"))
+        assertEquals("https://relay.example.com/v1/audio/speech", publicRelay?.url)
+    }
+
+    @Test
+    fun `resolve tts supports explicit relay mode without checking address`() {
+        val relay = ProviderCapabilityBridge.resolveTts(
+            endpoint("https://somewhere.example.com/v1", relay = true),
+        )
+        assertEquals(TtsProtocol.OPENAI_SPEECH, relay?.protocol)
+        assertEquals("https://somewhere.example.com/v1/audio/speech", relay?.url)
+        assertNull(ProviderCapabilityBridge.resolveTts(endpoint("https://somewhere.example.com/v1", false, relay = true)))
+        assertNull(ProviderCapabilityBridge.resolveTts(endpoint("https://user:pwd@relay.example.com/v1", relay = true)))
+    }
+
+    @Test
+    fun `resolve tts is fail closed for undetected or credentialed relay addresses`() {
+        assertNull(ProviderCapabilityBridge.resolveTts(endpoint("http://192.168.1.5:8895")))
         assertNull(ProviderCapabilityBridge.resolveTts(endpoint("http://8.8.8.8:8895")))
+        RelayDetector.markDetected("http://192.168.1.5:8895")
         assertNull(ProviderCapabilityBridge.resolveTts(endpoint("http://user:pwd@192.168.1.5:8895")))
     }
 

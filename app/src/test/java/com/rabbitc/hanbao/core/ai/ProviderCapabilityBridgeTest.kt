@@ -133,7 +133,8 @@ class ProviderCapabilityBridgeTest {
     }
 
     @Test
-    fun `snapshot marks trusted lan relay as balance capable but keeps file parsing fail closed`() {
+    fun `snapshot marks relay endpoint as balance capable but keeps file parsing fail closed`() {
+        RelayDetector.reset()
         val relay = AiEndpointConfig(
             baseUrl = "http://192.168.1.5:8895",
             model = "local",
@@ -142,9 +143,17 @@ class ProviderCapabilityBridgeTest {
             apiKey = "relay-token",
             supportsFileParsing = true,
         )
+        // 未选中转站模式、也还没检测到时，不按中转站放行余额
+        assertFalse(ProviderCapabilityBridge.snapshot(relay).balanceApi)
+        // 自动检测命中后放行余额，文件识别仍是 fail-closed
+        RelayDetector.markDetected(relay.baseUrl)
         val snap = ProviderCapabilityBridge.snapshot(relay)
         assertTrue(snap.balanceApi)
         assertFalse(snap.fileParsing)
-        assertFalse(ProviderCapabilityBridge.isTrustedRelay("http://8.8.8.8:8895"))
+        // 显式中转站模式不依赖检测缓存，任意地址直接放行
+        RelayDetector.reset()
+        val relayMode = relay.copy(baseUrl = "https://relay.example.com/v1", relay = true)
+        assertTrue(ProviderCapabilityBridge.snapshot(relayMode).balanceApi)
+        assertFalse(ProviderCapabilityBridge.snapshot(relayMode).fileParsing)
     }
 }

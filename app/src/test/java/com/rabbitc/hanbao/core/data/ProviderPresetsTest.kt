@@ -1,6 +1,7 @@
 package com.rabbitc.hanbao.core.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,7 +38,7 @@ class ProviderPresetsTest {
 
     @Test
     fun `other choice matches any non preset base url`() {
-        assertEquals(ProviderPresets.all.size + 1, ProviderPresets.choices.size)
+        assertEquals(ProviderPresets.all.size + 2, ProviderPresets.choices.size)
         assertEquals(ProviderPresets.OTHER_NAME, ProviderPresets.choices.last().name)
 
         assertEquals("DeepSeek", ProviderPresets.matchByBaseUrl("https://api.deepseek.com/").name)
@@ -47,5 +48,26 @@ class ProviderPresetsTest {
             ProviderPresets.OTHER_NAME,
             ProviderPresets.matchByBaseUrl("https://proxy.example.com/v1").name,
         )
+        // 中转站地址不按 URL 猜模式，未选模式时仍归其他
+        assertEquals(
+            ProviderPresets.OTHER_NAME,
+            ProviderPresets.matchByBaseUrl("http://192.168.1.5:8895").name,
+        )
+    }
+
+    @Test
+    fun `relay mode is a separate preset choice with its own protocol tag`() {
+        assertEquals(ProviderPresets.all.size, ProviderPresets.choices.size - 2)
+        assertEquals(ProviderPresets.RELAY_NAME, ProviderPresets.choices[ProviderPresets.all.size].name)
+        assertEquals(ProviderPresets.RELAY_NAME, ProviderPresets.relay.name)
+        assertTrue(ProviderPresets.relay.baseUrl.isEmpty())
+        assertTrue(ProviderPresets.relay.defaultModel.isEmpty())
+        assertEquals("RELAY", ProviderPresets.RELAY_PROTOCOL)
+
+        assertTrue(ProviderPresets.isBuiltInChoiceName(""))
+        assertTrue(ProviderPresets.isBuiltInChoiceName("DeepSeek"))
+        assertTrue(ProviderPresets.isBuiltInChoiceName(ProviderPresets.OTHER_NAME))
+        assertTrue(ProviderPresets.isBuiltInChoiceName(ProviderPresets.RELAY_NAME))
+        assertFalse(ProviderPresets.isBuiltInChoiceName("我的中转站"))
     }
 }

@@ -46,7 +46,7 @@ JAVA_EXE = "java.exe" if IS_WIN else "java"
 GRADLE = ROOT / ("gradlew.bat" if IS_WIN else "gradlew")
 
 # 文档与门禁共用的 App 单测项数；跑完单测后还会与 JUnit XML 实际条数核对。
-APP_TEST_COUNT = 856
+APP_TEST_COUNT = 868
 
 # 真实密钥最小长度门槛：占位符（sk-test / sk-mock / sk-xxx 等）远短于它。
 KEY_RE = re.compile(r"sk-[A-Za-z0-9_-]{20,}")

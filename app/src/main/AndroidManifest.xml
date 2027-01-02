@@ -41,9 +41,10 @@
     </queries>
 
     <!--
-        允许局域网明文 HTTP：中转站、手机备份同步与本机 API 都走 PC 的私有 IPv4，
+        允许明文 HTTP：中转站、手机备份同步与本机 API 都可能走局域网或用户自建的 http 地址，
         Android 9+ 默认禁止 cleartext 会导致这些能力全部不可用；
-        余额、语音、文件解析等敏感能力仍在 ProviderCapabilityBridge 侧做可信地址与 https 校验。
+        中转站不限网段，显式中转站模式按用户填写的地址放行，其它地址由 RelayDetector 探测识别；
+        文件解析等敏感能力仍在 ProviderCapabilityBridge 侧做 https 校验。
     -->
     <application
         android:name=".CompanionApp"

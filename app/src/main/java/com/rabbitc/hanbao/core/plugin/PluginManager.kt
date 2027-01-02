@@ -5,6 +5,7 @@ import com.rabbitc.hanbao.core.ai.AiEndpointConfig
 import com.rabbitc.hanbao.core.ai.AiPropertyOverride
 import com.rabbitc.hanbao.core.ai.ProviderCapabilityBridge
 import com.rabbitc.hanbao.core.ai.ProviderCapabilitySnapshot
+import com.rabbitc.hanbao.core.data.ProviderPresets
 import com.rabbitc.hanbao.core.data.db.AppDatabase
 import com.rabbitc.hanbao.core.security.ApiKeyVault
 import com.rabbitc.hanbao.core.security.AndroidApiKeyVault
@@ -503,6 +504,7 @@ class PluginManager(
                         supportsVision = provider.supportsVision,
                         supportsWebSearch = provider.supportsWebSearch,
                         supportsFileParsing = provider.supportsFileParsing,
+                        relay = provider.protocol == ProviderPresets.RELAY_PROTOCOL,
                     ),
                 )
             }

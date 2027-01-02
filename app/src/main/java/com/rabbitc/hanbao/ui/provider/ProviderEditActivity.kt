@@ -47,6 +47,8 @@ class ProviderEditActivity : AppCompatActivity() {
     }
     private var existing: AiProviderEntity? = null
     private var presetChips: List<Chip> = emptyList()
+    /** 是否处于中转站模式：地址与模型由用户自行填写，不校验地址准不准，也不参与预设地址匹配。 */
+    private var relayMode: Boolean = false
 
     // ---- 自动保存状态 ----
     /** 回填期间关掉自动保存，避免程序化 setText 提前建出空服务。 */
@@ -103,9 +105,9 @@ class ProviderEditActivity : AppCompatActivity() {
         autoSave.watch(
             binding.nameInput, binding.baseUrlInput, binding.modelInput, binding.apiKeyInput,
         )
-        // Base URL 一旦改得不在预设清单里，就自动把预设芯片切到其他
+        // Base URL 一旦改得不在预设清单里，就自动把预设芯片切到其他；中转站模式不校验地址，保持中转站
         binding.baseUrlInput.doAfterTextChanged { editable ->
-            if (!loading) {
+            if (!loading && !relayMode) {
                 syncPresetByBaseUrl(editable?.toString().orEmpty())
             }
         }
@@ -159,15 +161,20 @@ class ProviderEditActivity : AppCompatActivity() {
             chip.id = View.generateViewId()
             chip.text = preset.name
             chip.setOnClickListener {
-                if (preset.name != ProviderPresets.OTHER_NAME) {
-                    binding.nameInput.setText(preset.name)
-                    binding.baseUrlInput.setText(preset.baseUrl)
-                    binding.modelInput.setText(preset.defaultModel)
-                    // 切到官方预设时按服务商目录自动开启其公开的非流式语音能力
-                    val capability = com.rabbitc.hanbao.core.data.ProviderCatalog
-                        .find(preset.name, preset.baseUrl)
-                    binding.speechRecognitionCheck.isChecked = capability?.asrProtocol != null
-                    binding.speechSynthesisCheck.isChecked = capability?.ttsProtocol != null
+                if (preset.name == ProviderPresets.RELAY_NAME) {
+                    selectRelayMode()
+                } else {
+                    relayMode = false
+                    if (preset.name != ProviderPresets.OTHER_NAME) {
+                        binding.nameInput.setText(preset.name)
+                        binding.baseUrlInput.setText(preset.baseUrl)
+                        binding.modelInput.setText(preset.defaultModel)
+                        // 切到官方预设时按服务商目录自动开启其公开的非流式语音能力
+                        val capability = com.rabbitc.hanbao.core.data.ProviderCatalog
+                            .find(preset.name, preset.baseUrl)
+                        binding.speechRecognitionCheck.isChecked = capability?.asrProtocol != null
+                        binding.speechSynthesisCheck.isChecked = capability?.ttsProtocol != null
+                    }
                 }
                 selectPresetChip(preset.name)
                 autoSave.trigger()
@@ -182,6 +189,27 @@ class ProviderEditActivity : AppCompatActivity() {
     private fun selectPresetChip(name: String) {
         presetChips.forEach { chip ->
             chip.isChecked = chip.text.toString() == name
+        }
+    }
+
+    /**
+     * 切到中转站模式：地址与模型留给用户按中转站实际填写，App 不校验填得准不准。
+     * 从其它预设切过来时先清空官方地址与模型，避免带着官方地址误存成中转站；
+     * 名称是预设名或兜底名时改成中转站，用户自己起的名字保留。
+     */
+    private fun selectRelayMode() {
+        val fromOtherMode = !relayMode
+        relayMode = true
+        if (fromOtherMode) {
+            binding.baseUrlInput.setText("")
+            binding.modelInput.setText("")
+            if (ProviderPresets.isBuiltInChoiceName(binding.nameInput.text.toString())) {
+                binding.nameInput.setText(ProviderPresets.RELAY_NAME)
+            }
+            // 中转站默认带语音识别与语音合成，开关仍可手动关掉
+            binding.speechRecognitionCheck.isChecked = true
+            binding.speechSynthesisCheck.isChecked = true
+            toast("已切到中转站模式，地址与模型请按中转站实际填写")
         }
     }
 
@@ -214,6 +242,7 @@ class ProviderEditActivity : AppCompatActivity() {
     private fun bindValues(item: AiProviderEntity?) {
         // 整页 setText / isChecked 回填期间关掉自动保存，避免刚读出的配置被当成用户改动写回去。
         loading = true
+        relayMode = item?.protocol == ProviderPresets.RELAY_PROTOCOL
         binding.title.text = if (item == null) "添加伙伴能力" else "编辑伙伴能力"
         val first = ProviderPresets.all.first()
 
@@ -234,8 +263,12 @@ class ProviderEditActivity : AppCompatActivity() {
         val tokens = (item?.maxOutputTokens ?: 2048).coerceIn(TOKENS_MIN, TOKENS_MAX).let { (it / TOKENS_STEP) * TOKENS_STEP }
         binding.tokensSlider.value = tokens.toFloat()
         binding.tokensLabel.text = formatTokens(tokens)
-        // 回填后按 Base URL 决定高亮哪颗预设芯片；自定义地址会自动落到其他
-        syncPresetByBaseUrl(binding.baseUrlInput.text.toString())
+        // 回填后按模式与 Base URL 决定高亮哪颗预设芯片；中转站模式固定选中转站
+        if (relayMode) {
+            selectPresetChip(ProviderPresets.RELAY_NAME)
+        } else {
+            syncPresetByBaseUrl(binding.baseUrlInput.text.toString())
+        }
         loading = false
     }
 
@@ -371,6 +404,7 @@ class ProviderEditActivity : AppCompatActivity() {
             fileParsing = binding.fileParsingCheck.isChecked,
             speechRecognition = binding.speechRecognitionCheck.isChecked,
             speechSynthesis = binding.speechSynthesisCheck.isChecked,
+            relay = relayMode,
         ) { saved ->
             // 回填落库后的实体与 Key 明文：后续自动保存走更新，且不会重复轮换密钥。
             existing = saved

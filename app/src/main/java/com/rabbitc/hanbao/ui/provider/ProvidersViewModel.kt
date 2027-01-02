@@ -11,6 +11,8 @@ import com.rabbitc.hanbao.core.ai.AiClient
 import com.rabbitc.hanbao.core.ai.BalanceInfo
 import com.rabbitc.hanbao.core.ai.ProviderApiClient
 import com.rabbitc.hanbao.core.ai.RemoteModel
+import com.rabbitc.hanbao.core.ai.RelayDetector
+import com.rabbitc.hanbao.core.data.ProviderPresets
 import com.rabbitc.hanbao.core.data.db.AppDatabase
 import com.rabbitc.hanbao.core.data.db.AiProviderEntity
 import com.rabbitc.hanbao.core.security.AndroidApiKeyVault
@@ -81,6 +83,7 @@ class ProvidersViewModel(private val db: AppDatabase) : ViewModel() {
      * @param vision vision
      * @param webSearch web搜索
      * @param fileParsing 文件Parsing
+     * @param relay 是否存为中转站模式（protocol = RELAY），不校验地址准不准
      */
     fun save(
         existing: AiProviderEntity?,
@@ -94,6 +97,7 @@ class ProvidersViewModel(private val db: AppDatabase) : ViewModel() {
         fileParsing: Boolean,
         speechRecognition: Boolean,
         speechSynthesis: Boolean,
+        relay: Boolean = false,
         onDone: (AiProviderEntity) -> Unit,
     ) {
         viewModelScope.launch {
@@ -103,7 +107,7 @@ class ProvidersViewModel(private val db: AppDatabase) : ViewModel() {
             val entity = AiProviderEntity(
                 id = existing?.id ?: 0,
                 name = name.trim(),
-                protocol = "OPENAI_COMPATIBLE",
+                protocol = if (relay) ProviderPresets.RELAY_PROTOCOL else "OPENAI_COMPATIBLE",
                 baseUrl = baseUrl.trim(),
                 model = model.trim(),
                 maxOutputTokens = maxTokens,
@@ -256,11 +260,16 @@ class ProvidersViewModel(private val db: AppDatabase) : ViewModel() {
                 apiKey = key,
                 supportsVision = provider.supportsVision,
                 localModelPath = if (local) provider.baseUrl else null,
+                relay = provider.protocol == ProviderPresets.RELAY_PROTOCOL,
             )
             val outcome = withContext(Dispatchers.IO) {
                 runCatching {
                     client.completeChat(config, listOf(ChatMessage("user", "回复连接成功四个字")))
                 }
+            }
+            // 非中转站模式的连通成功后顺手自动探测一次，命中就在结果里点明是中转站
+            val detectedRelay = outcome.isSuccess && !config.relay && withContext(Dispatchers.IO) {
+                runCatching { RelayDetector.detect(config, force = true) }.getOrDefault(false)
             }
             // 结果直接进 Toast，文案按一两行能读完来写，不再有常驻标签承接长句。
             val state = outcome.fold(
@@ -272,7 +281,8 @@ class ProvidersViewModel(private val db: AppDatabase) : ViewModel() {
                             providerId = provider.id,
                         )
                     } else {
-                        TestState(result = "连接成功：${it.take(30)}", ok = true, providerId = provider.id)
+                        val prefix = if (detectedRelay) "连接成功，已识别为憨包中转站" else "连接成功"
+                        TestState(result = "$prefix：${it.take(30)}", ok = true, providerId = provider.id)
                     }
                 },
                 onFailure = {

@@ -316,7 +316,7 @@ data class AppSettingsEntity(
 data class AiProviderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    /** OPENAI_COMPATIBLE / ANTHROPIC / CUSTOM */
+    /** OPENAI_COMPATIBLE / ANTHROPIC / CUSTOM / RELAY（中转站模式） */
     val protocol: String = "OPENAI_COMPATIBLE",
     val baseUrl: String,
     val model: String,

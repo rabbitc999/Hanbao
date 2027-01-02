@@ -269,4 +269,9 @@ data class AiEndpointConfig(
      * [baseUrl] / [apiKey] 对本机端点无意义（为空），只按 [model] 与这里区分档位。
      */
     val localModelPath: String? = null,
+    /**
+     * 是否来自中转站模式的服务商（ai_providers.protocol = RELAY）。
+     * 为 true 时不校验地址是否为憨包中转站，直接按中转站放行语音、余额与音色清单。
+     */
+    val relay: Boolean = false,
 )

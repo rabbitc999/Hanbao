@@ -74,7 +74,9 @@ data class ProviderCapabilitySnapshot(
  * 1. 文件识别只走服务商 `file_id`，本类不读文件内容、不抽正文、不渲染 PDF；
  * 2. 只走 https，拒绝带用户名密码的地址；
  * 3. 已知服务商优先用 [ProviderCatalog] 的公开 Files API 地址，未知中转按 `baseUrl` 推导，
- *    推导不出来就 fail-closed，不猜接口路径。
+ *    推导不出来就 fail-closed，不猜接口路径；
+ * 4. 中转站不限局域网，显式选中转站模式直接放行，否则由 [RelayDetector] 自动探测；
+ *    文件识别仍只走 https。
  */
 object ProviderCapabilityBridge {
 
@@ -84,14 +86,19 @@ object ProviderCapabilityBridge {
     /** 由当前端点组装能力快照：开关看端点声明，公开接口与备注看服务商目录。 */
     fun snapshot(endpoint: AiEndpointConfig): ProviderCapabilitySnapshot {
         val catalog = ProviderCatalog.find("", endpoint.baseUrl)
-        val filesApi = catalog?.filesApi
-            ?.takeIf { it.startsWith("https://") && '@' !in it }
-            ?: runCatching { deriveFilesUrl(endpoint.baseUrl) }.getOrDefault("")
+        // 中转站没有 Files API：即使地址是 https 也不推导文件上传路径，文件识别 fail-closed
+        val filesApi = if (isRelay(endpoint)) {
+            ""
+        } else {
+            catalog?.filesApi
+                ?.takeIf { it.startsWith("https://") && '@' !in it }
+                ?: runCatching { deriveFilesUrl(endpoint.baseUrl) }.getOrDefault("")
+        }
         return ProviderCapabilitySnapshot(
             vision = endpoint.supportsVision,
             webSearch = endpoint.supportsWebSearch,
             fileParsing = endpoint.supportsFileParsing && filesApi.isNotBlank(),
-            balanceApi = catalog?.balanceUrl != null || isTrustedRelay(endpoint.baseUrl),
+            balanceApi = catalog?.balanceUrl != null || isRelay(endpoint),
             speechRecognition = resolveAsr(endpoint) != null,
             speechSynthesis = resolveTts(endpoint) != null,
             filesApiUrl = filesApi,
@@ -151,7 +158,7 @@ object ProviderCapabilityBridge {
         if (ext !in FILE_EXTENSIONS) {
             throw AiException.BadRequest("服务商文件解析暂不支持 .$ext 格式")
         }
-        if (filesUrl(endpoint.baseUrl).isBlank()) {
+        if (isRelay(endpoint) || filesUrl(endpoint.baseUrl).isBlank()) {
             throw AiException.BadRequest("当前服务商未声明 Files API，无法上传文件")
         }
         return purposeFor(name)
@@ -201,12 +208,13 @@ object ProviderCapabilityBridge {
         if (!endpoint.supportsSpeechRecognition) return null
         val base = endpoint.baseUrl.trim().trimEnd('/')
         if ('@' in base.substringAfter("://").substringBefore('/')) return null
-        // 可信局域网中转站：ASR 走 OpenAI 兼容 multipart，由 CLI 按上游协议转发；
+        // 中转站（显式中转站模式，或自动检测为憨包中转站）：ASR 走 OpenAI 兼容 multipart，由 CLI 按上游协议转发；
         // 仍需在伙伴能力页明确打开语音识别开关且持有 Bearer token，不猜公网未知中转。
-        trustedRelayRoot(base)?.let { root ->
+        val relay = relayRoot(base)?.takeIf { isRelay(endpoint) }
+        if (relay != null) {
             return AsrEndpoint(
                 protocol = AsrProtocol.OPENAI_TRANSCRIPTIONS,
-                url = "$root/v1/audio/transcriptions",
+                url = "$relay/v1/audio/transcriptions",
                 model = "",
                 maxBytes = 25L * 1024 * 1024,
                 maxDurationMs = 300_000L,
@@ -268,12 +276,13 @@ object ProviderCapabilityBridge {
         if ('@' in base.substringAfter("://").substringBefore('/')) return null
         // 带 {WorkspaceId} 这类占位符的地址不是可用端点，绝不拿去发请求
         if ('{' in base || '}' in base) return null
-        // 可信局域网中转站：固定 OpenAI 兼容 WAV 合成接口，音色与上游模型由 CLI 配置决定。
-        trustedRelayRoot(base)?.let { root ->
+        // 中转站（显式中转站模式，或自动检测为憨包中转站）：固定 OpenAI 兼容 WAV 合成接口，音色与上游模型由 CLI 配置决定。
+        val relay = relayRoot(base)?.takeIf { isRelay(endpoint) }
+        if (relay != null) {
             val voice = endpoint.ttsVoice.trim().takeIf { isValidTtsVoice(it) }.orEmpty()
             return TtsEndpoint(
                 protocol = TtsProtocol.OPENAI_SPEECH,
-                url = "$root/v1/audio/speech",
+                url = "$relay/v1/audio/speech",
                 model = "",
                 voices = emptyList(),
                 defaultVoice = voice,
@@ -322,39 +331,34 @@ object ProviderCapabilityBridge {
     fun isValidTtsVoice(value: String): Boolean =
         value.isEmpty() || TTS_VOICE_RE.matches(value)
 
-    // ---- 局域网中转站 ----
-    /** 是否为本机 / 可信局域网的 HTTP 中转站地址；仅放行私有 IPv4 与 localhost。 */
-    fun isTrustedRelay(baseUrl: String): Boolean = trustedRelayRoot(baseUrl) != null
+    // ---- 中转站地址 ----
+    /** 端点是否按憨包中转站处理：显式中转站模式，或自动检测命中的中转站地址。 */
+    fun isRelay(endpoint: AiEndpointConfig): Boolean =
+        relayRoot(endpoint.baseUrl)?.let { endpoint.relay || RelayDetector.isRelay(endpoint.baseUrl) } == true
 
     /**
-     * 归一化可信中转站根地址（只保留 scheme、host 与端口）。
+     * 归一化中转站根地址（只保留 scheme、host 与端口）。
      *
-     * 为什么单独开口子：用户在自己电脑上运行 hanbao-cli --serve 时，手机通过局域网 HTTP 直连，
-     * 没有公网 https 证书；这里只放行私有网段的 HTTP 语音与余额接口，文件识别仍要求 https + fail-closed。
-     * 返回 null 表示不是可信中转站，继续走原有服务商目录口径。
+     * 任何 http / https 地址都允许当作中转站候选，不再限定局域网私有网段或 localhost；
+     * 是否真的是憨包中转站由 [RelayDetector] 探测 /relay/status 自动判定，
+     * 显式选了中转站模式的服务商则直接按中转站放行、不校验地址。
+     * 带用户名密码或含占位符的地址一律不认，返回 null。
      */
-    fun trustedRelayRoot(baseUrl: String): String? {
+    fun relayRoot(baseUrl: String): String? {
         val base = baseUrl.trim().trimEnd('/')
-        if (!base.startsWith("http://") || '@' in base.substringAfter("://").substringBefore('/')) {
+        if (!base.startsWith("http://", ignoreCase = true) &&
+            !base.startsWith("https://", ignoreCase = true)
+        ) {
             return null
         }
+        if ('@' in base.substringAfter("://").substringBefore('/')) return null
         if ('{' in base || '}' in base) return null
         val uri = runCatching { java.net.URI(base) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme != "http" && scheme != "https") return null
         val host = uri.host.orEmpty()
-        if (!isPrivateOrLoopbackHost(host)) return null
+        if (host.isEmpty()) return null
         val portPart = uri.port.let { if (it > 0) ":$it" else "" }
-        return "http://$host$portPart"
-    }
-
-    /** 私有 IPv4 与回环主机判定；公网、IPv6 或未识别主机一律拒绝。 */
-    private fun isPrivateOrLoopbackHost(host: String): Boolean {
-        if (host.equals("localhost", ignoreCase = true) || host == "127.0.0.1") return true
-        val parts = host.split('.')
-        if (parts.size != 4) return false
-        val nums = parts.map { it.toIntOrNull() ?: return false }
-        if (nums.any { it !in 0..255 }) return false
-        return nums[0] == 10
-            || (nums[0] == 172 && nums[1] in 16..31)
-            || (nums[0] == 192 && nums[1] == 168)
+        return "$scheme://$host$portPart"
     }
 }
